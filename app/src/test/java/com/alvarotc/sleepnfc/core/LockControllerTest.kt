@@ -12,12 +12,19 @@ class LockControllerTest {
     private lateinit var enforcer: FakeEnforcer
     private lateinit var c: LockController
     private var codes: List<String> = emptyList()
+    private var now = 0L
+    private var ids = 0
 
     @Before
     fun setUp() {
         store = InMemoryStore()
         enforcer = FakeEnforcer()
-        c = LockController(store, enforcer, protectedPackages = setOf("com.alvarotc.sleepnfc"))
+        now = 1_000L
+        ids = 0
+        c = LockController(
+            store, enforcer, protectedPackages = setOf("com.alvarotc.sleepnfc"),
+            clock = { now }, newId = { "p${++ids}" },
+        )
     }
 
     private fun <T> run(block: suspend () -> T): T = runBlocking { block() }

@@ -64,6 +64,13 @@ class ShizukuEnforcer(private val context: Context) : Enforcer {
         false
     }
 
+    /** Starts binding the user service without waiting. No-op unless Shizuku is running and granted. */
+    @Synchronized
+    fun warmUp() {
+        if (service != null || !granted()) return
+        runCatching { Shizuku.bindUserService(args, connection) }
+    }
+
     @Synchronized
     private fun connect(): IUserService {
         service?.takeIf { it.asBinder().pingBinder() }?.let { return it }
