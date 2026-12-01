@@ -10,7 +10,8 @@ Personal Android app that blocks chosen apps using Device Owner APIs. Locking an
 - 3 single-use emergency codes (`XXXX-XXXX-XXXX`), shown once. Regenerating needs the card and invalidates the old ones. Lost card: an emergency code unlocks and allows pairing a new card; the old card stops working.
 - The card holds an NDEF record (MIME `application/vnd.com.alvarotc.sleepnfc`) with a random 32-byte secret. Only a salted SHA-256 hash is stored. Tags are never made read-only.
 - "Harden" switch (off by default, only changeable while unlocked): uninstall block, no safe boot, no debugging features (disables ADB), no factory reset from Settings.
-- Only user-installed launchable apps are offered. System apps (including updated preinstalled ones such as YouTube or Chrome), the dialer, Settings and SleepNFC itself are excluded.
+- Every app with a launcher icon is offered, including preinstalled ones such as YouTube or Chrome. Excluded: SleepNFC itself, Settings, the dialer and the default home app.
+- Locking from the app works without a paired card (unlock by app works too). Locking by NFC, regenerating codes, replacing the card and removing device owner need the card.
 
 ## Build
 
@@ -62,7 +63,7 @@ Do these in order. Do not enable hardening before the end.
 
 1. Set device owner (command above). Open the app: the normal UI appears, not the provisioning screen.
 2. Test the escape hatch once: run `dpm remove-active-admin ...`, confirm the app shows the provisioning screen, then set the owner again.
-3. Select 1-2 apps to block. Pair the card: tap "Pair card", hold a tag to the phone. Write down the 3 emergency codes shown once.
+3. Select 1-2 apps (optionally try an app lock before pairing: it should work without a card) to block. Pair the card: tap "Pair card", hold a tag to the phone. Write down the 3 emergency codes shown once.
 4. Lock from the app: the selected apps are suspended (greyed out, cannot open). Unlock from the app: they work again. Check that no "could not suspend" warning appears.
 5. Lock by tapping the card (also try with the app closed). Confirm the app's Unlock button is disabled and the apps stay blocked. Lock request from app while NFC-locked must not downgrade it. Tap a wrong tag: error, no state change. Tap the card: unlocked.
 6. Lock (either way) and use an emergency code: it unlocks. The same code must not work a second time. Check the remaining count.
