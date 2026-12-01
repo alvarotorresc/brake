@@ -145,11 +145,28 @@ class LockControllerTest {
         assertEquals(Reason.NOT_LOCKED, denied(run { c.unlockFromApp() }))
     }
 
-    @Test fun lockNeedsCardAndNonEmptyList() {
-        assertEquals(Reason.NO_CARD, denied(run { c.lockFromApp() }))
+    @Test fun lockNeedsNonEmptyList() {
         run { c.pairCard(CARD) }
         assertEquals(Reason.EMPTY_LIST, denied(run { c.lockFromApp() }))
         assertEquals(Reason.EMPTY_LIST, denied(run { c.tapCard(CARD) }))
+        assertEquals(LockState.UNLOCKED, state())
+    }
+
+    @Test fun appLockWorksWithoutPairedCard() {
+        run { c.setBlocked(setOf("a.insta")) }
+        assertEquals(LockState.LOCKED_APP, (run { c.lockFromApp() } as Outcome.Success).value)
+        assertEquals(setOf("a.insta"), enforcer.suspended)
+        assertEquals(LockState.UNLOCKED, (run { c.unlockFromApp() } as Outcome.Success).value)
+        assertTrue(enforcer.suspended.isEmpty())
+    }
+
+    @Test fun appLockWithoutCardStillNeedsNonEmptyList() {
+        assertEquals(Reason.EMPTY_LIST, denied(run { c.lockFromApp() }))
+    }
+
+    @Test fun nfcPathsStillNeedPairedCard() {
+        run { c.setBlocked(setOf("a.insta")) }
+        assertEquals(Reason.NO_CARD, denied(run { c.tapCard(CARD) }))
         assertEquals(LockState.UNLOCKED, state())
     }
 

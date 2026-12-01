@@ -139,7 +139,7 @@ class LockController(
     }
 
     private suspend fun lockLocked(s: Snapshot, target: LockState): Outcome<LockState> {
-        if (s.card == null) return Outcome.Denied(Reason.NO_CARD)
+        if (target == LockState.LOCKED_NFC && s.card == null) return Outcome.Denied(Reason.NO_CARD)
         if (s.blocked.isEmpty()) return Outcome.Denied(Reason.EMPTY_LIST)
         val failed = enforcer.setLocked(true, s.blocked)
         store.save(s.copy(state = target, repairAllowed = false, failedPackages = failed))

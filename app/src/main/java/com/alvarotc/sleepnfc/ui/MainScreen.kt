@@ -126,7 +126,7 @@ private fun OwnerScreen(state: UiState, vm: MainViewModel) {
                     if (!state.nfcAvailable) Text("This device has no NFC.")
                     else if (!state.nfcEnabled) Text("NFC is turned off in system settings.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = vm::lockFromApp, enabled = !locked && snap.card != null) { Text("Lock") }
+                        Button(onClick = vm::lockFromApp, enabled = !locked) { Text("Lock") }
                         OutlinedButton(
                             onClick = vm::unlockFromApp,
                             enabled = snap.state == LockState.LOCKED_APP,
