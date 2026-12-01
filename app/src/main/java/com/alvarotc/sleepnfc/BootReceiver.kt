@@ -18,7 +18,10 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 // No enforcer available (e.g. Shizuku not running after boot): leave persisted state untouched.
                 val mode = app.currentMode()
-                if (mode.ready) {
+                if (mode == Mode.OWN_ADB) {
+                    // No connection at boot: it is made on demand. Only make sure wireless debugging is on.
+                    app.ownAdb.enableWirelessDebuggingIfPermitted()
+                } else if (mode.ready) {
                     if (mode == Mode.DEVICE_OWNER) app.deviceOwner.protectSelf()
                     app.controller.reapply()
                 }
