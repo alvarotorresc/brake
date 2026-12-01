@@ -5,11 +5,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.alvarotc.sleepnfc.core.HashedSecret
 import com.alvarotc.sleepnfc.core.LockState
+import com.alvarotc.sleepnfc.core.ProfileCodec
 import com.alvarotc.sleepnfc.core.Snapshot
 import com.alvarotc.sleepnfc.core.StateStore
 import kotlinx.coroutines.flow.first
@@ -21,9 +23,14 @@ class DataStoreStateStore(context: Context) : StateStore {
 
     override suspend fun load(): Snapshot {
         val p = ds.data.first()
+        val profiles = ProfileCodec.migrate(p[BLOCKED] ?: emptySet(), p[PROFILES])
         return Snapshot(
             state = p[STATE]?.let { runCatching { LockState.valueOf(it) }.getOrNull() } ?: LockState.UNLOCKED,
-            blocked = p[BLOCKED] ?: emptySet(),
+            profiles = profiles,
+            defaultProfileId = p[DEFAULT_PROFILE]?.takeIf { id -> profiles.any { it.id == id } } ?: profiles.first().id,
+            lockedProfileId = p[LOCKED_PROFILE]?.takeIf { id -> profiles.any { it.id == id } },
+            lockedAtMillis = p[LOCKED_AT],
+            suspended = p[SUSPENDED] ?: emptySet(),
             card = p[CARD]?.let(HashedSecret::decode),
             codes = (p[CODES] ?: emptySet()).mapNotNull(HashedSecret::decode),
             hardening = p[HARDENING] ?: false,
@@ -35,7 +42,12 @@ class DataStoreStateStore(context: Context) : StateStore {
     override suspend fun save(snapshot: Snapshot) {
         ds.edit { p ->
             p[STATE] = snapshot.state.name
-            p[BLOCKED] = snapshot.blocked
+            p.remove(BLOCKED)
+            p[PROFILES] = ProfileCodec.encode(snapshot.profiles)
+            p[DEFAULT_PROFILE] = snapshot.defaultProfileId
+            snapshot.lockedProfileId?.let { p[LOCKED_PROFILE] = it } ?: p.remove(LOCKED_PROFILE)
+            snapshot.lockedAtMillis?.let { p[LOCKED_AT] = it } ?: p.remove(LOCKED_AT)
+            p[SUSPENDED] = snapshot.suspended
             val card = snapshot.card
             if (card != null) p[CARD] = card.encode() else p.remove(CARD)
             p[CODES] = snapshot.codes.map { it.encode() }.toSet()
@@ -47,7 +59,13 @@ class DataStoreStateStore(context: Context) : StateStore {
 
     private companion object {
         val STATE = stringPreferencesKey("state")
+        /** Pre-profiles list, read once to migrate into the "Default" profile. */
         val BLOCKED = stringSetPreferencesKey("blocked")
+        val PROFILES = stringPreferencesKey("profiles")
+        val DEFAULT_PROFILE = stringPreferencesKey("default_profile")
+        val LOCKED_PROFILE = stringPreferencesKey("locked_profile")
+        val LOCKED_AT = longPreferencesKey("locked_at")
+        val SUSPENDED = stringSetPreferencesKey("suspended")
         val CARD = stringPreferencesKey("card_hash")
         val CODES = stringSetPreferencesKey("code_hashes")
         val HARDENING = booleanPreferencesKey("hardening")

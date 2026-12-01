@@ -56,7 +56,7 @@ class ModeTest {
     }
 
     @Test fun unavailableEnforcerLeavesControllerStateUnchanged() {
-        val store = InMemoryStore(Snapshot(state = LockState.LOCKED_APP, blocked = setOf("a")))
+        val store = InMemoryStore(Snapshot(state = LockState.LOCKED_APP, profiles = listOf(Profile(DEFAULT_PROFILE_ID, "Default", setOf("a")))))
         val c = LockController(store, ModeEnforcer({ Mode.SHIZUKU_NOT_RUNNING }, FakeEnforcer(), FakeEnforcer()))
         try {
             kotlinx.coroutines.runBlocking { c.unlockFromApp() }

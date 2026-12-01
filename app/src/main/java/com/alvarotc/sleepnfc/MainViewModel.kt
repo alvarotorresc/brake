@@ -8,7 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.alvarotc.sleepnfc.core.LockController
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.Mode
+import com.alvarotc.sleepnfc.core.isLocked
 import com.alvarotc.sleepnfc.core.Outcome
+import com.alvarotc.sleepnfc.core.Profile
 import com.alvarotc.sleepnfc.core.Reason
 import com.alvarotc.sleepnfc.core.SecretHasher
 import com.alvarotc.sleepnfc.core.Snapshot
@@ -19,6 +21,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** An enforcement call is running (Shizuku bind plus suspend can take seconds on a cold process). */
+enum class Busy { NONE, LOCKING, UNLOCKING }
+
+/** What a lock/unlock request is about to do, from the state it starts in. */
+fun busyFor(locked: Boolean): Busy = if (locked) Busy.UNLOCKING else Busy.LOCKING
 
 /** What the next card tap is for. NONE = plain lock/unlock toggle. */
 enum class Pending { NONE, PAIR, REGENERATE, REMOVE_OWNER, AUTHORIZE_REPAIR }
@@ -33,7 +41,14 @@ data class UiState(
     val pending: Pending = Pending.NONE,
     val message: String? = null,
     val newCodes: List<String>? = null,
-)
+    /** Profile picked on Home for the next app lock. Null or stale means the default one. */
+    val selectedProfileId: String? = null,
+    val busy: Busy = Busy.NONE,
+) {
+    /** Profile the app button would lock right now. */
+    val selectedProfile: Profile
+        get() = selectedProfileId?.let(snapshot::profile) ?: snapshot.defaultProfile
+}
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as SleepApp
@@ -70,9 +85,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Publishes the persisted state first, so the first frame never waits on Shizuku or the app list.
+     * Re-applying policies (which may bind the Shizuku service) and the app scan follow.
+     */
     fun refresh(reapply: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             val mode = app.currentMode()
+            val adapter = NfcAdapter.getDefaultAdapter(app)
+            _ui.update {
+                it.copy(
+                    loaded = true,
+                    mode = mode,
+                    nfcAvailable = adapter != null,
+                    nfcEnabled = adapter?.isEnabled == true,
+                    snapshot = controller.snapshot(),
+                )
+            }
             var message: String? = null
             if (mode.ready) {
                 try {
@@ -82,20 +111,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     message = "Could not apply policies: ${e.message}"
                 }
             }
-            val apps = withContext(Dispatchers.IO) { AppRepository.blockableApps(app) }
-            val adapter = NfcAdapter.getDefaultAdapter(app)
+            val apps = AppRepository.blockableApps(app)
             val snap = controller.snapshot()
-            _ui.update {
-                it.copy(
-                    loaded = true,
-                    mode = mode,
-                    nfcAvailable = adapter != null,
-                    nfcEnabled = adapter?.isEnabled == true,
-                    snapshot = snap,
-                    apps = apps,
-                    message = message ?: it.message,
-                )
-            }
+            _ui.update { it.copy(snapshot = snap, apps = apps, message = message ?: it.message) }
         }
     }
 
@@ -112,24 +130,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setPending(p: Pending) = _ui.update { it.copy(pending = p, message = null) }
 
-    fun toggleApp(pkg: String, checked: Boolean) {
+    fun selectProfile(id: String) = _ui.update { it.copy(selectedProfileId = id) }
+
+    fun toggleApp(profileId: String, pkg: String, checked: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
-            val current = controller.snapshot().blocked
+            val current = controller.snapshot().profile(profileId)?.apps ?: emptySet()
             val next = if (checked) current + pkg else current - pkg
-            report(controller.setBlocked(next)) { "List updated" }
+            report(controller.setProfileApps(profileId, next)) { "List updated" }
             reloadSnapshot()
         }
     }
 
-    fun lockFromApp() = guarded {
-        report(controller.lockFromApp()) { "Locked from app" }
+    /** Creates a profile and picks it on Home. */
+    fun createProfile(name: String) = guarded {
+        val r = controller.createProfile(name)
+        report(r) { "Profile created" }
+        if (r is Outcome.Success) _ui.update { it.copy(selectedProfileId = r.value) }
     }
 
-    fun unlockFromApp() = guarded {
+    fun renameProfile(id: String, name: String) = guarded {
+        report(controller.renameProfile(id, name)) { "Profile renamed" }
+    }
+
+    fun deleteProfile(id: String) = guarded {
+        report(controller.deleteProfile(id)) { "Profile deleted" }
+    }
+
+    fun setDefaultProfile(id: String) = guarded {
+        report(controller.setDefaultProfile(id)) { "The card now locks this profile" }
+    }
+
+    fun lockFromApp() = guarded(Busy.LOCKING) {
+        report(controller.lockFromApp(_ui.value.selectedProfile.id)) { "Locked from app" }
+    }
+
+    fun unlockFromApp() = guarded(Busy.UNLOCKING) {
         report(controller.unlockFromApp()) { "Unlocked" }
     }
 
-    fun unlockWithCode(code: String) = guarded {
+    fun unlockWithCode(code: String) = guarded(if (_ui.value.snapshot.state.isLocked) Busy.UNLOCKING else Busy.NONE) {
         report(controller.unlockWithCode(code)) { "Emergency code accepted. You may now pair a new card." }
     }
 
@@ -158,7 +197,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun handleSecret(pending: Pending, secret: ByteArray) {
         when (pending) {
-            Pending.NONE -> report(controller.tapCard(secret)) {
+            Pending.NONE -> report(run {
+                _ui.update { it.copy(busy = busyFor(it.snapshot.state.isLocked)) }
+                try { controller.tapCard(secret) } finally { _ui.update { it.copy(busy = Busy.NONE) } }
+            }) {
                 if (it == LockState.UNLOCKED) "Unlocked with card" else "Locked via NFC"
             }
             Pending.REGENERATE -> {
@@ -217,9 +259,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun post(message: String) = _ui.update { it.copy(message = message) }
 
-    private fun guarded(block: suspend () -> Unit) {
+    private fun guarded(busy: Busy = Busy.NONE, block: suspend () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            guardedSuspend(block)
+            _ui.update { it.copy(busy = busy) }
+            try {
+                guardedSuspend(block)
+            } finally {
+                _ui.update { it.copy(busy = Busy.NONE) }
+            }
             reloadSnapshot()
         }
     }
@@ -248,5 +295,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         Reason.PROTECTED_PACKAGE -> "That app cannot be blocked."
         Reason.PAIRING_NOT_ALLOWED -> "A card is already paired. Tap the current card or use an emergency code to replace it."
         Reason.INVALID_SECRET -> "Invalid secret."
+        Reason.UNKNOWN_PROFILE -> "That profile no longer exists."
+        Reason.INVALID_NAME -> "Give the profile a name."
+        Reason.NAME_TAKEN -> "Another profile already has that name."
+        Reason.LAST_PROFILE -> "You need at least one profile."
     }
 }

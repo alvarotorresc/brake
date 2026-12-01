@@ -7,7 +7,15 @@ val LockState.isLocked: Boolean get() = this != LockState.UNLOCKED
 /** Everything the app persists. */
 data class Snapshot(
     val state: LockState = LockState.UNLOCKED,
-    val blocked: Set<String> = emptySet(),
+    val profiles: List<Profile> = listOf(Profile(DEFAULT_PROFILE_ID, DEFAULT_PROFILE_NAME)),
+    /** The profile the card locks. */
+    val defaultProfileId: String = DEFAULT_PROFILE_ID,
+    /** Profile that was locked, set only while locked. */
+    val lockedProfileId: String? = null,
+    /** Epoch millis of the lock. Null when unlocked, or for a lock persisted before this was recorded. */
+    val lockedAtMillis: Long? = null,
+    /** Exactly the packages the last lock asked to suspend; unlock restores these, whatever the profiles say now. */
+    val suspended: Set<String> = emptySet(),
     val card: HashedSecret? = null,
     val codes: List<HashedSecret> = emptyList(),
     val hardening: Boolean = false,
@@ -15,7 +23,17 @@ data class Snapshot(
     val repairAllowed: Boolean = false,
     /** Packages the last lock/unlock call could not (un)suspend. Surfaced in the UI. */
     val failedPackages: List<String> = emptyList(),
-)
+) {
+    val defaultProfile: Profile get() = profile(defaultProfileId) ?: profiles.first()
+
+    /** The profile in force: the locked one while locked, else the default. */
+    val activeProfile: Profile get() = lockedProfileId?.let(::profile) ?: defaultProfile
+
+    /** Apps of the profile in force. */
+    val blocked: Set<String> get() = activeProfile.apps
+
+    fun profile(id: String): Profile? = profiles.firstOrNull { it.id == id }
+}
 
 enum class Reason {
     WRONG_CARD,
@@ -29,6 +47,10 @@ enum class Reason {
     PROTECTED_PACKAGE,
     PAIRING_NOT_ALLOWED,
     INVALID_SECRET,
+    UNKNOWN_PROFILE,
+    INVALID_NAME,
+    NAME_TAKEN,
+    LAST_PROFILE,
 }
 
 sealed interface Outcome<out T> {
