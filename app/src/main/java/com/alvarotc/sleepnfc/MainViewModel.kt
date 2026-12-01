@@ -7,11 +7,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.alvarotc.sleepnfc.core.LockController
 import com.alvarotc.sleepnfc.core.LockState
+import com.alvarotc.sleepnfc.core.Mode
 import com.alvarotc.sleepnfc.core.Outcome
 import com.alvarotc.sleepnfc.core.Reason
 import com.alvarotc.sleepnfc.core.SecretHasher
 import com.alvarotc.sleepnfc.core.Snapshot
 import kotlinx.coroutines.Dispatchers
+import rikka.shizuku.Shizuku
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -23,7 +25,7 @@ enum class Pending { NONE, PAIR, REGENERATE, REMOVE_OWNER, AUTHORIZE_REPAIR }
 
 data class UiState(
     val loaded: Boolean = false,
-    val isOwner: Boolean = false,
+    val mode: Mode = Mode.SHIZUKU_NOT_INSTALLED,
     val nfcAvailable: Boolean = true,
     val nfcEnabled: Boolean = true,
     val snapshot: Snapshot = Snapshot(),
@@ -36,22 +38,45 @@ data class UiState(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as SleepApp
     private val controller: LockController = app.controller
-    private val enforcer = app.enforcer
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
 
+    private val shizukuListener = object : Shizuku.OnBinderReceivedListener, Shizuku.OnBinderDeadListener,
+        Shizuku.OnRequestPermissionResultListener {
+        override fun onBinderReceived() = refresh()
+        override fun onBinderDead() = refresh()
+        override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) = refresh(reapply = true)
+    }
+
     init {
+        Shizuku.addBinderReceivedListenerSticky(shizukuListener)
+        Shizuku.addBinderDeadListener(shizukuListener)
+        Shizuku.addRequestPermissionResultListener(shizukuListener)
         refresh(reapply = true)
     }
 
+    override fun onCleared() {
+        Shizuku.removeBinderReceivedListener(shizukuListener)
+        Shizuku.removeBinderDeadListener(shizukuListener)
+        Shizuku.removeRequestPermissionResultListener(shizukuListener)
+    }
+
+    fun requestShizukuPermission() {
+        try {
+            Shizuku.requestPermission(REQUEST_SHIZUKU)
+        } catch (e: Exception) {
+            post("Cannot request Shizuku permission: ${e.message}")
+        }
+    }
+
     fun refresh(reapply: Boolean = false) {
-        viewModelScope.launch {
-            val owner = enforcer.isDeviceOwner()
+        viewModelScope.launch(Dispatchers.IO) {
+            val mode = app.currentMode()
             var message: String? = null
-            if (owner) {
+            if (mode.ready) {
                 try {
-                    enforcer.protectSelf()
+                    if (mode == Mode.DEVICE_OWNER) app.deviceOwner.protectSelf()
                     if (reapply) controller.reapply()
                 } catch (e: Exception) {
                     message = "Could not apply policies: ${e.message}"
@@ -63,7 +88,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _ui.update {
                 it.copy(
                     loaded = true,
-                    isOwner = owner,
+                    mode = mode,
                     nfcAvailable = adapter != null,
                     nfcEnabled = adapter?.isEnabled == true,
                     snapshot = snap,
@@ -75,7 +100,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun reloadSnapshot(block: (UiState) -> UiState = { it }) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val snap = controller.snapshot()
             _ui.update { block(it.copy(snapshot = snap)) }
         }
@@ -88,7 +113,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setPending(p: Pending) = _ui.update { it.copy(pending = p, message = null) }
 
     fun toggleApp(pkg: String, checked: Boolean) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val current = controller.snapshot().blocked
             val next = if (checked) current + pkg else current - pkg
             report(controller.setBlocked(next)) { "List updated" }
@@ -114,7 +139,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Called from the NFC callback / intent (any thread). */
     fun onTag(tag: Tag, prefetchedSecret: ByteArray? = null) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             guardedSuspend {
                 val pending = _ui.value.pending
                 if (pending == Pending.PAIR) {
@@ -193,7 +218,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun post(message: String) = _ui.update { it.copy(message = message) }
 
     private fun guarded(block: suspend () -> Unit) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             guardedSuspend(block)
             reloadSnapshot()
         }
@@ -205,6 +230,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Exception) {
             post("Error: ${e.message ?: e.javaClass.simpleName}")
         }
+    }
+
+    private companion object {
+        const val REQUEST_SHIZUKU = 4711
     }
 
     private fun describe(r: Reason): String = when (r) {

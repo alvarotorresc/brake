@@ -42,6 +42,7 @@ import com.alvarotc.sleepnfc.MainViewModel
 import com.alvarotc.sleepnfc.Pending
 import com.alvarotc.sleepnfc.UiState
 import com.alvarotc.sleepnfc.core.LockState
+import com.alvarotc.sleepnfc.core.Mode
 import com.alvarotc.sleepnfc.core.isLocked
 
 const val PROVISION_COMMAND = "adb shell dpm set-device-owner com.alvarotc.sleepnfc/.AdminReceiver"
@@ -63,21 +64,45 @@ fun MainScreen(state: UiState, vm: MainViewModel) {
     Surface(Modifier.fillMaxSize()) {
         when {
             !state.loaded -> Unit
-            !state.isOwner -> ProvisionScreen()
+            !state.mode.ready -> SetupScreen(state, vm)
             else -> OwnerScreen(state, vm)
         }
     }
 }
 
 @Composable
-private fun ProvisionScreen() {
+private fun SetupScreen(state: UiState, vm: MainViewModel) {
     Column(Modifier.statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("SleepNFC is not device owner", style = MaterialTheme.typography.headlineSmall)
-        Text("Blocking needs Device Owner. Remove all accounts, private space, work profile and extra users, then run from a computer:")
+        if (state.snapshot.state.isLocked) {
+            Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            ) {
+                Text(
+                    "Locked, but Shizuku is not available. Apps stay paused. Start Shizuku to unlock.",
+                    Modifier.padding(16.dp),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Text("SleepNFC needs an enforcer", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            when (state.mode) {
+                Mode.SHIZUKU_NOT_INSTALLED -> "Shizuku is not installed."
+                Mode.SHIZUKU_NOT_RUNNING -> "Shizuku is installed but not running. Start it again (it stops on reboot)."
+                else -> "Shizuku is running but SleepNFC has no permission yet."
+            },
+            fontWeight = FontWeight.Bold,
+        )
+        Text("Option A, Shizuku: install Shizuku from the Play Store, start it with Wireless debugging (Developer options), then grant permission.")
+        Button(onClick = vm::requestShizukuPermission, enabled = state.mode == Mode.SHIZUKU_NEEDS_PERMISSION) {
+            Text("Grant Shizuku permission")
+        }
+        Text("Option B, Device Owner (stronger): remove all accounts, private space, work profile and extra users, then run:")
         SelectionContainer {
             Text(PROVISION_COMMAND, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
         }
-        Text("Afterwards re-add your accounts and reopen this app. See the README for details and the escape hatch.")
+        Text("See the README for details.")
     }
 }
 
@@ -209,9 +234,10 @@ private fun OwnerScreen(state: UiState, vm: MainViewModel) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Harden", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        Switch(checked = snap.hardening, onCheckedChange = vm::setHardening, enabled = !locked)
+                        Switch(checked = snap.hardening, onCheckedChange = vm::setHardening, enabled = !locked && state.mode == Mode.DEVICE_OWNER)
                     }
                     Text(
+                        if (state.mode != Mode.DEVICE_OWNER) "Not available in Shizuku mode (needs Device Owner)." else
                         "WARNING: ON blocks uninstall, safe mode, factory reset from Settings and DISABLES ADB " +
                             "(debugging features), which removes the escape hatch. Only change it while unlocked.",
                         style = MaterialTheme.typography.bodySmall,
@@ -224,11 +250,15 @@ private fun OwnerScreen(state: UiState, vm: MainViewModel) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Remove device owner", style = MaterialTheme.typography.titleMedium)
-                    Text("Needed to uninstall. Only while unlocked, with the card.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(
-                        { vm.setPending(Pending.REMOVE_OWNER) },
-                        enabled = !locked && snap.card != null && state.pending == Pending.NONE,
-                    ) { Text("Remove (tap card)") }
+                    if (state.mode == Mode.DEVICE_OWNER) {
+                        Text("Needed to uninstall. Only while unlocked, with the card.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
+                            { vm.setPending(Pending.REMOVE_OWNER) },
+                            enabled = !locked && snap.card != null && state.pending == Pending.NONE,
+                        ) { Text("Remove (tap card)") }
+                    } else {
+                        Text("Shizuku mode: no device owner to remove. Uninstall normally.", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }

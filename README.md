@@ -1,6 +1,6 @@
 # SleepNFC
 
-Personal Android app that blocks chosen apps using Device Owner APIs. Locking and unlocking is done with an NFC tag/card or from the app. This is a validation build for one device (Pixel 9a, Android 15+). It is never published.
+Personal Android app that blocks chosen apps using Device Owner APIs (or, with less protection, Shizuku). Locking and unlocking is done with an NFC tag/card or from the app. This is a validation build for one device (Pixel 9a, Android 15+). It is never published.
 
 ## How it works
 
@@ -44,6 +44,28 @@ Device Owner can only be set when no accounts exist on the device.
 
 4. Re-add your accounts.
 5. Open SleepNFC. If it is not owner it shows this command instead of the normal UI.
+
+## Shizuku mode (no device owner)
+
+If the device owner cannot be set (accounts stay on the phone), SleepNFC can enforce through Shizuku instead. The app picks the enforcer at runtime: device owner first, else Shizuku (installed, running, permission granted), else it shows setup instructions.
+
+In Shizuku mode a shell-uid user service runs `pm suspend --user 0 <pkg>` / `pm unsuspend`. Packages that fail are listed in the UI. Differences from device owner mode:
+
+- Install block substitute: while locked the Play Store (`com.android.vending`) is also suspended, and unsuspended on unlock.
+- No hardening, no Clear storage / Force stop protection, no uninstall block. "Remove device owner" is replaced by a normal uninstall.
+- **Bypassable via adb** (`adb shell pm unsuspend ...`, or anyone who can use Shizuku/wireless debugging). It is a commitment device, not a lock.
+- After a reboot Shizuku is not running. Suspension persists at system level, but the app shows "Locked, but Shizuku is not available" and changes nothing until you start Shizuku again (Wireless debugging, then start in the Shizuku app).
+
+Setup: install Shizuku from the Play Store, start it via Wireless debugging (Developer options), open SleepNFC and tap "Grant Shizuku permission".
+
+### Shizuku mode test checklist
+
+1. Install Shizuku, start it via Wireless debugging, open SleepNFC and grant the permission. The normal UI appears.
+2. Pick apps. Lock from the app: the apps are paused and the Play Store is paused. No "could not change" warning.
+3. Unlock from the app: everything works again.
+4. Lock, reboot. Apps are still paused. Open SleepNFC: banner says Shizuku is not available and the state is still locked.
+5. Start Shizuku again, reopen SleepNFC, unlock: the apps work again.
+6. Optionally pair a card and repeat with NFC lock/unlock.
 
 ## Escape hatch (testOnly)
 

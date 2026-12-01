@@ -3,6 +3,7 @@ package com.alvarotc.sleepnfc
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.alvarotc.sleepnfc.core.Mode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -15,8 +16,10 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (app.enforcer.isDeviceOwner()) {
-                    app.enforcer.protectSelf()
+                // No enforcer available (e.g. Shizuku not running after boot): leave persisted state untouched.
+                val mode = app.currentMode()
+                if (mode.ready) {
+                    if (mode == Mode.DEVICE_OWNER) app.deviceOwner.protectSelf()
                     app.controller.reapply()
                 }
             } catch (_: Exception) {
