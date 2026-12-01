@@ -35,6 +35,7 @@ fun SettingsScreen(
     onThemeMode: (ThemeMode) -> Unit,
     onOpenProfiles: () -> Unit,
     onOpenCodeEntry: () -> Unit,
+    onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Sleep.colors
@@ -91,7 +92,7 @@ fun SettingsScreen(
                 }
             }
             Text(
-                if (!owner) "Hardening is not available in Shizuku mode (needs Device Owner). There is no device owner to remove: uninstall normally."
+                if (!owner) "Hardening is not available without Device Owner. There is no device owner to remove: uninstall normally."
                 else "WARNING: ON blocks uninstall, safe mode, factory reset from Settings and DISABLES ADB (debugging features), " +
                     "which removes the escape hatch. Only change it while unlocked. Removing the device owner is needed to uninstall, " +
                     "only while unlocked, with the card.",
@@ -112,8 +113,42 @@ fun SettingsScreen(
             }
 
             Section("Connection") {
-                SettingRow("Connection", trailing = { StatusPill(PillKind.Ok, "Connected") })
-                SettingRow("Enforcer", value = if (owner) "Device owner" else "Shizuku", divider = true)
+                val ownAdb = state.mode == Mode.OWN_ADB
+                SettingRow("Mode", value = when (state.mode) {
+                    Mode.DEVICE_OWNER -> "Device owner"
+                    Mode.OWN_ADB -> "Own connection"
+                    Mode.SHIZUKU -> "Shizuku"
+                    else -> "None"
+                })
+                SettingRow("Status", divider = true, trailing = {
+                    when {
+                        state.mode == Mode.DEVICE_OWNER || state.mode == Mode.SHIZUKU -> StatusPill(PillKind.Ok, "Connected")
+                        state.adb.connected -> StatusPill(PillKind.Ok, "Connected")
+                        !state.adb.onWifi -> StatusPill(PillKind.Off, "No Wi-Fi")
+                        else -> StatusPill(PillKind.Off, "Not connected")
+                    }
+                })
+                if (ownAdb && !state.adb.connected) {
+                    SettingRow("Connect now", onClick = vm::connectAdbNow, chevron = true, divider = true)
+                }
+                if (!owner) {
+                    SettingRow(
+                        if (state.adb.paired) "Pair again" else "Connect SleepNFC",
+                        onClick = onOpenConnect, chevron = true, divider = true,
+                    )
+                    SettingRow(
+                        "WRITE_SECURE_SETTINGS", value = if (state.adb.secureSettings) "Granted" else "Not granted", divider = true,
+                    )
+                }
+            }
+            if (!owner && !state.adb.secureSettings) {
+                Text(
+                    "Grant it once from a computer so SleepNFC can switch Wireless debugging on by itself:",
+                    color = c.muted, style = SleepType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(GRANT_COMMAND, color = c.text, style = SleepType.code, modifier = Modifier.padding(horizontal = 4.dp))
+                }
             }
         }
     }

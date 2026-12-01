@@ -5,7 +5,10 @@ import android.nfc.NfcAdapter
 import android.nfc.Tag
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.alvarotc.sleepnfc.core.AdbOutcome
+import com.alvarotc.sleepnfc.core.EnforcerUnavailableException
 import com.alvarotc.sleepnfc.core.LockController
+import com.alvarotc.sleepnfc.core.describe
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.Mode
 import com.alvarotc.sleepnfc.core.isLocked
@@ -31,7 +34,18 @@ fun busyFor(locked: Boolean): Busy = if (locked) Busy.UNLOCKING else Busy.LOCKIN
 /** What the next card tap is for. NONE = plain lock/unlock toggle. */
 enum class Pending { NONE, PAIR, REGENERATE, REMOVE_OWNER, AUTHORIZE_REPAIR }
 
+/** Own-connection status for the Connection row and the connect screen. */
+data class AdbUi(
+    val paired: Boolean = false,
+    val connected: Boolean = false,
+    val onWifi: Boolean = true,
+    val secureSettings: Boolean = false,
+)
+
 data class UiState(
+    val adb: AdbUi = AdbUi(),
+    /** The message is a failed lock/unlock that "Try again" can repeat. */
+    val canRetry: Boolean = false,
     val loaded: Boolean = false,
     val mode: Mode = Mode.SHIZUKU_NOT_INSTALLED,
     val nfcAvailable: Boolean = true,
@@ -92,11 +106,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refresh(reapply: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             val mode = app.currentMode()
+            val adbUi = adbStatus()
             val adapter = NfcAdapter.getDefaultAdapter(app)
             _ui.update {
                 it.copy(
                     loaded = true,
                     mode = mode,
+                    adb = adbUi,
                     nfcAvailable = adapter != null,
                     nfcEnabled = adapter?.isEnabled == true,
                     snapshot = controller.snapshot(),
@@ -106,7 +122,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (mode.ready) {
                 try {
                     if (mode == Mode.DEVICE_OWNER) app.deviceOwner.protectSelf()
-                    if (reapply) controller.reapply()
+                    // Own ADB connects on demand (a lock/unlock or "Connect now"), never just for opening the app.
+                    if (reapply && mode != Mode.OWN_ADB) controller.reapply()
                 } catch (e: Exception) {
                     message = "Could not apply policies: ${e.message}"
                 }
@@ -117,6 +134,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun adbStatus() = AdbUi(
+        paired = app.ownAdb.isPaired(),
+        connected = app.ownAdb.isConnected(),
+        onWifi = app.ownAdb.onWifi(),
+        secureSettings = app.ownAdb.hasSecureSettings(),
+    )
+
+    fun refreshAdb() {
+        viewModelScope.launch(Dispatchers.IO) { _ui.update { it.copy(adb = adbStatus(), mode = app.currentMode()) } }
+    }
+
+    /** Connects now (Settings > Connection) so the pill and the next lock/unlock are ready. */
+    fun connectAdbNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val outcome = app.ownAdb.ensureConnected()
+            _ui.update { it.copy(adb = adbStatus()) }
+            post(if (outcome == AdbOutcome.Connected) "Connected" else outcome.describe(unlocking = true))
+        }
+    }
+
+    /** Pairing finished: pick the new mode and clear stale messages. */
+    fun onPaired() {
+        refresh()
+        _ui.update { it.copy(message = null, canRetry = false) }
+    }
+
     private fun reloadSnapshot(block: (UiState) -> UiState = { it }) {
         viewModelScope.launch(Dispatchers.IO) {
             val snap = controller.snapshot()
@@ -124,7 +167,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun dismissMessage() = _ui.update { it.copy(message = null) }
+    fun dismissMessage() = _ui.update { it.copy(message = null, canRetry = false) }
+
+    private var retryAction: (() -> Unit)? = null
+
+    fun retry() {
+        val action = retryAction ?: return
+        dismissMessage()
+        action()
+    }
 
     fun dismissCodes() = _ui.update { it.copy(newCodes = null) }
 
@@ -257,13 +308,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun post(message: String) = _ui.update { it.copy(message = message) }
+    private fun post(message: String, canRetry: Boolean = false) =
+        _ui.update { it.copy(message = message, canRetry = canRetry) }
 
     private fun guarded(busy: Busy = Busy.NONE, block: suspend () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             _ui.update { it.copy(busy = busy) }
             try {
-                guardedSuspend(block)
+                guardedSuspend(retry = { guarded(busy, block) }, block = block)
             } finally {
                 _ui.update { it.copy(busy = Busy.NONE) }
             }
@@ -271,9 +323,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun guardedSuspend(block: suspend () -> Unit) {
+    private suspend fun guardedSuspend(retry: (() -> Unit)? = null, block: suspend () -> Unit) {
         try {
             block()
+        } catch (e: EnforcerUnavailableException) {
+            // Typed, direction-aware text from the connection layer; the lock state was not touched.
+            retryAction = retry
+            post(e.message ?: "Not available.", canRetry = retry != null)
+            refreshAdb()
         } catch (e: Exception) {
             post("Error: ${e.message ?: e.javaClass.simpleName}")
         }

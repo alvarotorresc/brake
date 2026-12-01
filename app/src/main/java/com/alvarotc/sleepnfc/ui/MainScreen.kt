@@ -49,6 +49,7 @@ import com.alvarotc.sleepnfc.ui.theme.LocalSleepColors
 import com.alvarotc.sleepnfc.ui.theme.lerpColors
 import androidx.compose.runtime.CompositionLocalProvider
 import com.alvarotc.sleepnfc.ui.screens.CodeEntrySheetContent
+import com.alvarotc.sleepnfc.ui.screens.ConnectScreen
 import com.alvarotc.sleepnfc.ui.screens.EmergencyCodesSheetContent
 import com.alvarotc.sleepnfc.ui.screens.HomeScreen
 import com.alvarotc.sleepnfc.ui.screens.PairCardSheetContent
@@ -69,14 +70,21 @@ private sealed interface SheetItem {
 @Composable
 fun MainScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit) {
     val c = Sleep.colors
+    var connecting by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(c.background)) {
         when {
+            connecting -> {
+                SystemBars(lightIcons = c.dark)
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                    ConnectScreen(state, vm, onClose = { connecting = false })
+                }
+            }
             !state.loaded -> SystemBars(lightIcons = c.dark)
             !state.mode.ready -> {
                 SystemBars(lightIcons = c.dark)
-                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { SetupScreen(state, vm) }
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { SetupScreen(state, vm, onConnect = { connecting = true }) }
             }
-            else -> ReadyScreen(state, vm, themeMode, onThemeMode)
+            else -> ReadyScreen(state, vm, themeMode, onThemeMode, onConnect = { connecting = true })
         }
     }
 }
@@ -93,7 +101,9 @@ private fun SystemBars(lightIcons: Boolean) {
 }
 
 @Composable
-private fun ReadyScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit) {
+private fun ReadyScreen(
+    state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onConnect: () -> Unit,
+) {
     val base = Sleep.colors
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var profilesPage by rememberSaveable { mutableStateOf(false) }
@@ -136,6 +146,7 @@ private fun ReadyScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode,
                                 state, vm, themeMode, onThemeMode,
                                 onOpenProfiles = { profilesPage = true },
                                 onOpenCodeEntry = { codeEntry = true },
+                                onOpenConnect = onConnect,
                             )
                         }
                     }
@@ -148,7 +159,10 @@ private fun ReadyScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode,
                 enter = fadeIn(tween(SleepMotion.CROSSFADE)) + expandVertically(tween(SleepMotion.CROSSFADE, easing = SleepMotion.EaseOut)),
                 exit = fadeOut(tween(120)) + shrinkVertically(tween(SleepMotion.CROSSFADE, easing = SleepMotion.EaseOut)),
             ) {
-                MessageBanner(state.message ?: last, vm::dismissMessage)
+                MessageBanner(
+                    state.message ?: last, vm::dismissMessage,
+                    actionLabel = if (state.canRetry) "Try again" else null, onAction = vm::retry,
+                )
             }
             BottomNav(tab, { tab = it; profilesPage = false; editingProfile = null }, flood, Modifier.navigationBarsPadding())
         }

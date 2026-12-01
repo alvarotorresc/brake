@@ -139,7 +139,10 @@ fun SleepCheck(checked: Boolean, modifier: Modifier = Modifier) {
 
 /** Solid message bar. Not the flood colour, so contrast holds on every screen. */
 @Composable
-fun MessageBanner(message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun MessageBanner(
+    message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier,
+    actionLabel: String? = null, onAction: (() -> Unit)? = null,
+) {
     val c = Sleep.colors
     Row(
         modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)
@@ -149,6 +152,7 @@ fun MessageBanner(message: String, onDismiss: () -> Unit, modifier: Modifier = M
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(message, Modifier.weight(1f).padding(vertical = 8.dp), color = c.text, style = SleepType.bodySmall)
+        if (actionLabel != null && onAction != null) SleepButton(actionLabel, onAction, kind = ButtonKind.Quiet, modifier = Modifier)
         SleepButton("OK", onDismiss, kind = ButtonKind.Quiet, modifier = Modifier)
     }
 }
