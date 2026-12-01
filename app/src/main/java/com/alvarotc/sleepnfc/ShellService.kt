@@ -12,12 +12,20 @@ class ShellService : IUserService.Stub() {
     override fun setSuspended(packages: Array<String>, suspended: Boolean): Array<String> =
         packages.filterNot { run(it, suspended) }.toTypedArray()
 
-    private fun run(pkg: String, suspended: Boolean): Boolean = try {
-        val process = ProcessBuilder("pm", if (suspended) "suspend" else "unsuspend", "--user", "0", pkg)
+    override fun setEnabled(packages: Array<String>, enabled: Boolean): Array<String> =
+        packages.filterNot { runPm(it, if (enabled) "enable" else "disable-user") { code, out ->
+            PmOutput.enabledSucceeded(code, out, enabled)
+        } }.toTypedArray()
+
+    private fun run(pkg: String, suspended: Boolean): Boolean =
+        runPm(pkg, if (suspended) "suspend" else "unsuspend") { code, out -> PmOutput.succeeded(code, out, suspended) }
+
+    private fun runPm(pkg: String, verb: String, check: (Int, String) -> Boolean): Boolean = try {
+        val process = ProcessBuilder("pm", verb, "--user", "0", pkg)
             .redirectErrorStream(true)
             .start()
         val output = process.inputStream.bufferedReader().readText()
-        PmOutput.succeeded(process.waitFor(), output, suspended)
+        check(process.waitFor(), output)
     } catch (e: Exception) {
         false
     }

@@ -45,6 +45,13 @@ class ShizukuEnforcer(private val context: Context) : Enforcer {
         false
     }
 
+    private fun playStoreInstalled(): Boolean = try {
+        context.packageManager.getPackageInfo(PLAY_STORE, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
     fun running(): Boolean = try {
         Shizuku.pingBinder()
     } catch (e: Exception) {
@@ -75,9 +82,12 @@ class ShizukuEnforcer(private val context: Context) : Enforcer {
     }
 
     override fun setLocked(locked: Boolean, packages: Set<String>): List<String> {
-        val all = (packages + PLAY_STORE).toTypedArray()
         return try {
-            connect().setSuspended(all, locked).toList().sorted()
+            val svc = connect()
+            val failed = svc.setSuspended(packages.toTypedArray(), locked).toList().toMutableList()
+            // D19 substitute: disable the Play Store while locked (suspend is refused on Android 17).
+            if (playStoreInstalled()) failed += svc.setEnabled(arrayOf(PLAY_STORE), !locked)
+            failed.sorted()
         } catch (e: RemoteException) {
             service = null
             throw EnforcerUnavailableException("Shizuku connection lost: ${e.message}")

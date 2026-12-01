@@ -52,6 +52,17 @@ object PmOutput {
     private val errorMarkers = listOf("failure", "exception", "error", "unknown package", "not installed")
     private val state = Regex("suspended state:\\s*(true|false)")
 
+    private val enabledState = Regex("new state:\\s*([a-z-]+)")
+
+    /** `pm disable-user` prints "new state: disabled-user", `pm enable` prints "new state: enabled". */
+    fun enabledSucceeded(exitCode: Int, output: String, enabled: Boolean): Boolean {
+        if (exitCode != 0) return false
+        val text = output.lowercase()
+        if (errorMarkers.any { it in text }) return false
+        val reported = enabledState.find(text)?.groupValues?.get(1) ?: return true
+        return reported == if (enabled) "enabled" else "disabled-user"
+    }
+
     fun succeeded(exitCode: Int, output: String, suspended: Boolean): Boolean {
         if (exitCode != 0) return false
         val text = output.lowercase()

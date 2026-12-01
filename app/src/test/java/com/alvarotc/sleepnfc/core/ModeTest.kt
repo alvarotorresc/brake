@@ -82,3 +82,18 @@ class ModeTest {
         assertFalse(PmOutput.succeeded(0, "Package com.x new suspended state: true", false))
     }
 }
+
+class PmEnabledOutputTest {
+    @Test fun disableAndEnableSuccess() {
+        assertTrue(PmOutput.enabledSucceeded(0, "Package com.android.vending new state: disabled-user\n", false))
+        assertTrue(PmOutput.enabledSucceeded(0, "Package com.android.vending new state: enabled\n", true))
+    }
+
+    @Test fun wrongStateOrErrorsFail() {
+        assertFalse(PmOutput.enabledSucceeded(0, "Package x new state: enabled", false))
+        assertFalse(PmOutput.enabledSucceeded(0, "Package x new state: disabled-user", true))
+        assertFalse(PmOutput.enabledSucceeded(1, "Package x new state: disabled-user", false))
+        assertFalse(PmOutput.enabledSucceeded(0, "Error: java.lang.IllegalArgumentException: Unknown package: x", false))
+        assertFalse(PmOutput.enabledSucceeded(0, "java.lang.SecurityException: Shell cannot change component state", false))
+    }
+}
