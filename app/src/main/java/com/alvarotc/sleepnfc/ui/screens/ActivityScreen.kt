@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.alvarotc.sleepnfc.ui.components.SleepMotion
 import com.alvarotc.sleepnfc.ui.components.tideFill
-import com.alvarotc.sleepnfc.ui.theme.Cobalt
 import com.alvarotc.sleepnfc.ui.theme.Sleep
 import com.alvarotc.sleepnfc.ui.theme.SleepType
 
@@ -123,7 +122,7 @@ private fun TideChart(modifier: Modifier) {
                 val fh = h * fill
                 drawRect(
                     Brush.verticalGradient(
-                        listOf(Cobalt.copy(alpha = 0.28f), Cobalt.copy(alpha = 0.85f)), startY = top, endY = size.height,
+                        listOf(c.tide.copy(alpha = 0.28f), c.tide.copy(alpha = 0.85f)), startY = top, endY = size.height,
                     ),
                     topLeft = Offset(left, size.height - fh), size = Size(barW, fh),
                     alpha = if (clock == null) 0.5f else 1f,

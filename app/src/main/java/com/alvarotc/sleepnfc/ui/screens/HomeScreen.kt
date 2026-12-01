@@ -22,6 +22,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import com.alvarotc.sleepnfc.Busy
+import com.alvarotc.sleepnfc.ui.components.SleepChip
+import com.alvarotc.sleepnfc.ui.components.LocalRingClock
+import com.alvarotc.sleepnfc.ui.components.drawGlyph
+import com.alvarotc.sleepnfc.ui.components.formatElapsed
+import com.alvarotc.sleepnfc.ui.components.tapPhase
+import com.alvarotc.sleepnfc.ui.theme.Ink
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -74,29 +93,25 @@ fun AppBar(title: String, modifier: Modifier = Modifier, page: Boolean = false, 
 }
 
 @Composable
-fun HomeScreen(state: UiState, vm: MainViewModel, onOpenApps: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier) {
     val snap = state.snapshot
     val ls = snap.state
     val locked = ls.isLocked
     val visual = lockVisual(ls)
     val colors = Sleep.colors
-    val spec = tween<Color>(400)
-    val textNow by animateColorAsState(if (locked) White else colors.text, spec, label = "text")
-    val mutedNow by animateColorAsState(if (locked) OnFlood else colors.muted, spec, label = "muted")
-    val markNow by animateColorAsState(if (locked) Volt else colors.mark, spec, label = "mark")
+    val elapsed by rememberElapsed(snap.lockedAtMillis)
 
     Column(modifier.fillMaxSize()) {
-        // The title line is one row in every state; only the mark changes.
         Row(
             Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LogoMark(visual.ring, 28.dp, markNow)
-            Text("SleepNFC", color = textNow, style = SleepType.brand)
+            LogoMark(visual.ring, 28.dp, colors.mark)
+            Text("SleepNFC", color = colors.text, style = SleepType.brand)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val ringSize = minOf(212.dp, (maxHeight - 430.dp).coerceAtLeast(150.dp))
+            val ringSize = minOf(212.dp, (maxHeight - 450.dp).coerceAtLeast(150.dp))
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).defaultMinSize(minHeight = maxHeight).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
@@ -121,20 +136,20 @@ fun HomeScreen(state: UiState, vm: MainViewModel, onOpenApps: () -> Unit, modifi
                                 LockState.LOCKED_APP -> "The phone can wait."
                                 LockState.LOCKED_NFC -> "Your card has the key."
                             },
-                            color = textNow, style = SleepType.display,
+                            color = colors.text, style = SleepType.display,
                         )
                         Text(
                             when (s) {
                                 LockState.UNLOCKED -> "Tap your card, or lock from here."
-                                LockState.LOCKED_APP -> "${snap.blocked.size} ${apps(snap.blocked.size)} paused."
+                                LockState.LOCKED_APP -> "${snap.activeProfile.name} profile, ${snap.blocked.size} ${apps(snap.blocked.size)} paused."
                                 LockState.LOCKED_NFC -> "Only your card can unlock this."
                             },
-                            Modifier.widthIn(max = 280.dp), color = mutedNow, style = SleepType.body,
+                            Modifier.widthIn(max = 280.dp), color = colors.muted, style = SleepType.body,
                         )
                     }
                 }
 
-                Column(Modifier.fillMaxWidth().padding(vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     LockRing(
                         visual.ring, ringSize,
                         when (ls) {
@@ -143,7 +158,11 @@ fun HomeScreen(state: UiState, vm: MainViewModel, onOpenApps: () -> Unit, modifi
                             LockState.LOCKED_NFC -> "Locked by card, sealed"
                         },
                     ) {
-                        RingContent(ls) { s -> RingCenter(s, state, textNow, mutedNow) }
+                        RingContent(ls to state.busy) { (s, busy) -> RingCenter(s, busy, state, elapsed) }
+                    }
+                    // The caption sits outside the ring so the card illustration stays wordless.
+                    if (ls == LockState.UNLOCKED && cardHintShown(state)) {
+                        Text("Tap your card to lock", Modifier.padding(top = 14.dp), color = colors.text, style = SleepType.row)
                     }
                 }
 
@@ -158,11 +177,11 @@ fun HomeScreen(state: UiState, vm: MainViewModel, onOpenApps: () -> Unit, modifi
                         !state.nfcEnabled -> "NFC is turned off in system settings."
                         else -> null
                     }
-                    if (nfcNote != null) Text(nfcNote, color = if (locked) White else colors.danger, style = SleepType.bodySmall)
+                    if (nfcNote != null) Text(nfcNote, color = colors.danger, style = SleepType.bodySmall)
                     AnimatedContent(ls, transitionSpec = fadeSwap(), label = "low") { s ->
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             when (s) {
-                                LockState.UNLOCKED -> UnlockedLow(state, vm, onOpenApps)
+                                LockState.UNLOCKED -> UnlockedLow(state, vm)
                                 LockState.LOCKED_APP -> LockedAppLow(state, vm)
                                 LockState.LOCKED_NFC -> LockedCardLow(state, vm)
                             }
@@ -180,89 +199,154 @@ private fun <S> fadeSwap(): androidx.compose.animation.AnimatedContentTransition
 
 private fun apps(n: Int) = if (n == 1) "app" else "apps"
 
+/** The card illustration needs a paired card and a working NFC chip, otherwise it would promise something that can't happen. */
+private fun cardHintShown(state: UiState) = state.nfcAvailable && state.nfcEnabled && state.snapshot.card != null
+
+/** Seconds-aligned live elapsed time, or null when the lock has no recorded start. */
 @Composable
-private fun RingCenter(s: LockState, state: UiState, textNow: Color, mutedNow: Color) {
+private fun rememberElapsed(lockedAt: Long?): androidx.compose.runtime.State<Long?> =
+    produceState<Long?>(null, lockedAt) {
+        if (lockedAt == null) {
+            value = null
+        } else {
+            while (true) {
+                val ms = (System.currentTimeMillis() - lockedAt).coerceAtLeast(0L)
+                value = ms
+                delay(1000L - ms % 1000L)
+            }
+        }
+    }
+
+@Composable
+private fun RingCenter(s: LockState, busy: Busy, state: UiState, elapsed: Long?) {
+    val c = Sleep.colors
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (busy != Busy.NONE) {
+            Text(if (busy == Busy.LOCKING) "Locking" else "Unlocking", color = c.text, style = SleepType.ringTitle)
+            Text("one moment", color = c.muted, style = SleepType.label)
+            return@Column
+        }
         when (s) {
             LockState.UNLOCKED -> {
-                val (title, sub) = when {
-                    !state.nfcAvailable -> "No NFC" to "on this phone"
-                    !state.nfcEnabled -> "NFC is off" to "turn it on to lock"
-                    state.snapshot.card == null -> "No card yet" to "pair one in Settings"
-                    else -> "Tap your card" to "to lock"
+                if (cardHintShown(state)) {
+                    CardHint()
+                } else {
+                    val (title, sub) = when {
+                        !state.nfcAvailable -> "No NFC" to "on this phone"
+                        !state.nfcEnabled -> "NFC is off" to "turn it on to lock"
+                        else -> "No card yet" to "pair one in Settings"
+                    }
+                    Text(title, color = c.text, style = SleepType.ringTitle)
+                    Text(sub, color = c.muted, style = SleepType.label)
                 }
-                Text(title, color = Sleep.colors.text, style = SleepType.ringTitle)
-                Text(sub, color = Sleep.colors.muted, style = SleepType.label)
             }
-            LockState.LOCKED_APP -> {
-                GlyphIcon(Glyph.Phone, Volt, 34.dp)
-                Text("Locked", color = White, style = SleepType.ringTitle)
-                Text("from the app", color = OnFlood, style = SleepType.label)
-            }
-            LockState.LOCKED_NFC -> {
-                GlyphIcon(Glyph.Card, Volt, 34.dp)
-                Text("Locked", color = White, style = SleepType.ringTitle)
-                Text("by your card", color = OnFlood, style = SleepType.label)
+            LockState.LOCKED_APP, LockState.LOCKED_NFC -> {
+                GlyphIcon(if (s == LockState.LOCKED_APP) Glyph.Phone else Glyph.Card, Volt, if (elapsed != null) 26.dp else 34.dp)
+                if (elapsed != null) Text(formatElapsed(elapsed), color = White, style = SleepType.timer)
+                else Text("Locked", color = White, style = SleepType.ringTitle)
+                Text(if (s == LockState.LOCKED_APP) "from the app" else "by your card", color = OnFlood, style = SleepType.label)
             }
         }
     }
 }
 
+/** A card floats in, taps the NFC mark (the ring pulses at the same moment) and drifts back. Held still when motion is reduced. */
 @Composable
-private fun UnlockedLow(state: UiState, vm: MainViewModel, onOpenApps: () -> Unit) {
+private fun CardHint() {
     val c = Sleep.colors
-    val n = state.snapshot.blocked.size
+    val clock = LocalRingClock.current
+    val card = androidx.compose.ui.unit.DpSize(64.dp, 40.dp)
+    Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(120.dp)) {
+            val frame = tapPhase(if (clock == null) 0.55f else (clock.value % SleepMotion.HINT_LOOP) / SleepMotion.HINT_LOOP)
+            val center = Offset(size.width / 2f, size.height / 2f)
+            // the mark the card lands on
+            translate(center.x - 14.dp.toPx(), center.y - 14.dp.toPx()) {
+                drawGlyph(Glyph.Nfc, c.muted, 2.2f, side = 28.dp.toPx())
+            }
+            if (clock != null && frame.ping >= 0f) {
+                val e = SleepMotion.EaseOut.transform(frame.ping)
+                drawCircle(c.mark.copy(alpha = 0.7f * (1f - e)), (26.dp.toPx() + 30.dp.toPx() * e), center, style = Stroke(2.dp.toPx()))
+            }
+        }
+        Box(
+            Modifier.size(card.width, card.height)
+                .graphicsLayer {
+                    val f = tapPhase(if (clock == null) 0.55f else (clock.value % SleepMotion.HINT_LOOP) / SleepMotion.HINT_LOOP)
+                    val d = if (clock == null) 0f else f.distance
+                    translationX = d * 26.dp.toPx()
+                    translationY = d * 20.dp.toPx() - 6.dp.toPx()
+                    rotationZ = d * 12f
+                    scaleX = f.scale
+                    scaleY = f.scale
+                }
+                .background(Volt, RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center,
+        ) { GlyphIcon(Glyph.CardSolid, Ink, 22.dp) }
+    }
+}
+
+@Composable
+private fun UnlockedLow(state: UiState, vm: MainViewModel) {
+    val c = Sleep.colors
+    val snap = state.snapshot
+    val selected = state.selectedProfile
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("Profile", color = c.muted, style = SleepType.label)
-        Text(if (state.snapshot.card != null) "Card locks Default" else "Lock from here", color = c.muted, style = SleepType.label)
+        Text(if (snap.card != null) "Card locks ${snap.defaultProfile.name}" else "Lock from here", color = c.muted, style = SleepType.label)
     }
-    SleepGroup {
-        SettingRow(
-            "Default", onClick = onOpenApps,
-            value = if (n == 0) "No apps yet" else "$n ${apps(n)}", chevron = true,
-        )
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        snap.profiles.forEach { p -> SleepChip(p.name, selected = p.id == selected.id, onClick = { vm.selectProfile(p.id) }) }
     }
+    Text(
+        if (selected.apps.isEmpty()) "${selected.name} has no apps yet. Add some in Settings."
+        else "${selected.name} pauses ${selected.apps.size} ${apps(selected.apps.size)}",
+        Modifier.padding(horizontal = 4.dp), color = c.muted, style = SleepType.label,
+    )
     androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
-    SleepButton("Lock now", vm::lockFromApp, big = true, block = true, glyph = Glyph.Lock)
+    SleepButton("Lock now", vm::lockFromApp, big = true, block = true, glyph = Glyph.Lock, enabled = state.busy == Busy.NONE)
 }
 
 @Composable
 private fun PausedSummary(state: UiState) {
+    val c = Sleep.colors
+    val profile = state.snapshot.activeProfile
     val blocked = state.apps.filter { it.packageName in state.snapshot.blocked }
     val total = state.snapshot.blocked.size
-    val tileBg = Color.White.copy(alpha = 0.18f)
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        Text("$total ${apps(total)} paused", color = OnFlood, style = SleepType.label)
+        Text("${profile.name}, $total ${apps(total)} paused", color = c.muted, style = SleepType.label)
     }
     val shown = if (blocked.size <= 7) blocked else blocked.take(6)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        shown.forEach { AppTile(it.packageName, background = tileBg) }
-        if (blocked.size > shown.size) CountTile("+${blocked.size - shown.size}", background = tileBg, color = OnFlood)
+        shown.forEach { AppTile(it.packageName, background = c.surfaceHigh) }
+        if (blocked.size > shown.size) CountTile("+${blocked.size - shown.size}")
     }
 }
 
 @Composable
 private fun LockedAppLow(state: UiState, vm: MainViewModel) {
+    val c = Sleep.colors
     PausedSummary(state)
-    SleepButton("Unlock", vm::unlockFromApp, kind = ButtonKind.OnFlood, big = true, block = true, glyph = Glyph.Unlock)
+    SleepButton("Unlock", vm::unlockFromApp, kind = ButtonKind.OnFlood, big = true, block = true, glyph = Glyph.Unlock, enabled = state.busy == Busy.NONE)
     if (state.snapshot.card != null) {
-        Text("Or tap your card. Either one opens this lock.", Modifier.fillMaxWidth(), color = OnFlood, style = SleepType.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text("Or tap your card. Either one opens this lock.", Modifier.fillMaxWidth(), color = c.muted, style = SleepType.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
 @Composable
 private fun LockedCardLow(state: UiState, vm: MainViewModel) {
+    val c = Sleep.colors
     var expanded by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
     PausedSummary(state)
     Row(
-        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.22f), com.alvarotc.sleepnfc.ui.components.RowShape).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().background(c.surface, com.alvarotc.sleepnfc.ui.components.RowShape).padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         GlyphIcon(Glyph.Card, Volt, 34.dp)
         Column {
-            Text("Only your card can unlock", color = White, style = SleepType.value.copy(fontSize = androidx.compose.ui.unit.TextUnit(17f, androidx.compose.ui.unit.TextUnitType.Sp)))
-            Text("Tap it to the back of the phone. The app can't open this.", color = OnFlood, style = SleepType.bodySmall)
+            Text("Only your card can unlock", color = c.text, style = SleepType.value.copy(fontSize = 17.sp))
+            Text("Tap it to the back of the phone. The app can't open this.", color = c.muted, style = SleepType.bodySmall)
         }
     }
     AnimatedVisibility(
@@ -271,10 +355,10 @@ private fun LockedCardLow(state: UiState, vm: MainViewModel) {
         exit = fadeOut(tween(120)) + shrinkVertically(tween(SleepMotion.CROSSFADE, easing = SleepMotion.EaseOut)),
     ) {
         Column(
-            Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.28f), com.alvarotc.sleepnfc.ui.components.RowShape).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(c.surfaceHigh, com.alvarotc.sleepnfc.ui.components.RowShape).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Emergency code", color = White, style = SleepType.chip)
+            Text("Emergency code", color = c.text, style = SleepType.chip)
             CodeField(code, { code = it }, "XXXX-XXXX-XXXX")
             SleepButton(
                 "Unlock with code", { vm.unlockWithCode(code); code = "" },

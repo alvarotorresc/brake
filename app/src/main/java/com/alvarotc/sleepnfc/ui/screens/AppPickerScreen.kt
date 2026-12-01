@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,39 +33,80 @@ import com.alvarotc.sleepnfc.core.isLocked
 import com.alvarotc.sleepnfc.ui.components.AppTile
 import com.alvarotc.sleepnfc.ui.components.Glyph
 import com.alvarotc.sleepnfc.ui.components.GlyphIcon
+import com.alvarotc.sleepnfc.ui.components.PillKind
+import com.alvarotc.sleepnfc.ui.components.SettingRow
 import com.alvarotc.sleepnfc.ui.components.SleepCheck
+import com.alvarotc.sleepnfc.ui.components.SleepGroup
+import com.alvarotc.sleepnfc.ui.components.SleepSwitch
 import com.alvarotc.sleepnfc.ui.components.hairline
 import com.alvarotc.sleepnfc.ui.components.sleepClickable
 import com.alvarotc.sleepnfc.ui.theme.Sleep
 import com.alvarotc.sleepnfc.ui.theme.SleepType
 
-/** The single profile ("Default"): which apps pause when you lock. Not editable while locked. */
 @Composable
-fun AppPickerScreen(state: UiState, vm: MainViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun BackHeader(title: String, onBack: () -> Unit) {
     val c = Sleep.colors
-    val locked = state.snapshot.state.isLocked
-    val count = state.snapshot.blocked.size
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).sleepClickable(onBack).semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
+            GlyphIcon(Glyph.Back, c.text, 24.dp)
+        }
+        Text(title, color = c.text, style = SleepType.title, maxLines = 1)
+    }
+}
+
+/**
+ * One profile: name, default flag, delete, and which apps pause with it.
+ * Nothing is editable while locked.
+ */
+@Composable
+fun AppPickerScreen(
+    state: UiState,
+    vm: MainViewModel,
+    profileId: String,
+    onBack: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Sleep.colors
+    val snap = state.snapshot
+    val locked = snap.state.isLocked
+    val profile = snap.profile(profileId)
     BackHandler(onBack = onBack)
+    if (profile == null) {
+        // Deleted while open.
+        onBack()
+        return
+    }
+    val isDefault = snap.defaultProfileId == profile.id
+    val count = profile.apps.size
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(48.dp).sleepClickable(onBack)
-                    .semantics { contentDescription = "Back" },
-                contentAlignment = Alignment.Center,
-            ) { GlyphIcon(Glyph.Back, c.text, 24.dp) }
-            Text("Default profile", color = c.text, style = SleepType.title)
-        }
-        Text(
-            if (locked) "Locked. The list can't change until you unlock."
-            else if (count == 0) "Pick the apps that pause when you lock."
-            else "$count ${if (count == 1) "app" else "apps"} pause when you lock.",
-            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp), color = c.muted, style = SleepType.body,
-        )
-        if (state.apps.isEmpty()) {
-            Text("No apps found to block.", Modifier.padding(horizontal = 20.dp), color = c.muted, style = SleepType.body)
-            return@Column
-        }
+        BackHeader(profile.name, onBack)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 16.dp)) {
+                    if (locked) Text("Locked. Profiles can't change until you unlock.", color = c.muted, style = SleepType.bodySmall)
+                    SleepGroup {
+                        SettingRow("Name", onClick = onRename, enabled = !locked, value = profile.name, chevron = true)
+                        SettingRow("Card locks this profile", divider = true, trailing = {
+                            SleepSwitch(isDefault, { if (it) vm.setDefaultProfile(profile.id) }, enabled = !locked && !isDefault, label = "Card locks this profile")
+                        })
+                        SettingRow(
+                            "Delete profile", onClick = onDelete, enabled = !locked && snap.profiles.size > 1,
+                            divider = true, titleColor = c.danger,
+                        )
+                    }
+                    if (snap.profiles.size == 1) Text("You need at least one profile.", color = c.muted, style = SleepType.bodySmall)
+                    Text(
+                        if (count == 0) "Pick the apps that pause when you lock."
+                        else "$count ${if (count == 1) "app" else "apps"} pause when you lock.",
+                        color = c.muted, style = SleepType.body, modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+            if (state.apps.isEmpty()) {
+                item { Text("No apps found to block.", color = c.muted, style = SleepType.body) }
+            }
             itemsIndexed(state.apps, key = { _, a -> a.packageName }) { i, app ->
                 val first = i == 0
                 val last = i == state.apps.lastIndex
@@ -74,10 +114,10 @@ fun AppPickerScreen(state: UiState, vm: MainViewModel, onBack: () -> Unit, modif
                     topStart = if (first) 20.dp else 0.dp, topEnd = if (first) 20.dp else 0.dp,
                     bottomStart = if (last) 20.dp else 0.dp, bottomEnd = if (last) 20.dp else 0.dp,
                 )
-                val on = app.packageName in state.snapshot.blocked
+                val on = app.packageName in profile.apps
                 Row(
                     Modifier.fillMaxWidth()
-                        .sleepClickable({ vm.toggleApp(app.packageName, !on) }, enabled = !locked, role = Role.Checkbox, shape = shape, pressScale = 0.99f)
+                        .sleepClickable({ vm.toggleApp(profile.id, app.packageName, !on) }, enabled = !locked, role = Role.Checkbox, shape = shape, pressScale = 0.99f)
                         .background(c.surface)
                         .then(hairline(c)?.let { Modifier.border(it, shape) } ?: Modifier)
                         .drawBehind { if (!first) drawLine(c.line, Offset(16.dp.toPx(), 0f), Offset(size.width - 16.dp.toPx(), 0f), 1.dp.toPx()) }

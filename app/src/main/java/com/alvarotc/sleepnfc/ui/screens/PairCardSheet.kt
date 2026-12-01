@@ -103,7 +103,8 @@ private fun CardStage(modifier: Modifier = Modifier) {
             translate(cx - zone / 2, zoneTop) {
                 drawGlyph(Glyph.Nfc, Volt, 2f, side = zone)
             }
-            val center = Offset(cx, zoneTop + zone / 2)
+            // The HTML pings from the top edge of the zone, not its middle.
+            val center = Offset(cx, zoneTop)
             if (clock == null) {
                 drawCircle(Volt.copy(alpha = 0.8f), 45.dp.toPx() * 1.6f, center, style = Stroke(3.dp.toPx()))
             } else {

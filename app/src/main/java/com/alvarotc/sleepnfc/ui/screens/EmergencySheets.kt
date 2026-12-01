@@ -54,3 +54,25 @@ fun ColumnScope.CodeEntrySheetContent(onSubmit: (String) -> Unit) {
     CodeField(code, { code = it }, "XXXX-XXXX-XXXX", Modifier.padding(top = 18.dp, bottom = 14.dp))
     SleepButton("Use code", { onSubmit(code) }, enabled = code.isNotBlank(), block = true)
 }
+
+/** Create or rename a profile. */
+@Composable
+fun ColumnScope.ProfileNameSheetContent(initial: String, onSubmit: (String) -> Unit) {
+    val c = Sleep.colors
+    val isNew = initial.isEmpty()
+    var name by rememberSaveable(initial) { mutableStateOf(initial) }
+    Text(if (isNew) "New profile" else "Rename profile", color = c.text, style = SleepType.title)
+    Text("A short name, like Work or Night. Up to ${com.alvarotc.sleepnfc.core.ProfileRules.MAX_NAME} characters.", Modifier.padding(top = 4.dp), color = c.muted, style = SleepType.body)
+    CodeField(name, { name = it.take(com.alvarotc.sleepnfc.core.ProfileRules.MAX_NAME) }, "Profile name", Modifier.padding(top = 18.dp, bottom = 14.dp), mono = false)
+    SleepButton(if (isNew) "Create profile" else "Save name", { onSubmit(name) }, enabled = name.isNotBlank(), block = true)
+}
+
+@Composable
+fun ColumnScope.DeleteProfileSheetContent(name: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val c = Sleep.colors
+    Text("Delete $name?", color = c.text, style = SleepType.title)
+    Text("Its app list goes with it. The apps themselves are not touched.", Modifier.padding(top = 4.dp, bottom = 18.dp), color = c.muted, style = SleepType.body)
+    SleepButton("Delete profile", onConfirm, kind = com.alvarotc.sleepnfc.ui.components.ButtonKind.Danger, block = true)
+    androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 10.dp))
+    SleepButton("Keep it", onCancel, kind = com.alvarotc.sleepnfc.ui.components.ButtonKind.Secondary, block = true)
+}

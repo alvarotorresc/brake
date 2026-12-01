@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 
 /** Theme-dependent roles. Flood, volt and cobalt are fixed tokens in Color.kt, identical in both themes. */
@@ -38,19 +39,54 @@ data class SleepColors(
     val scrim: Color,
     /** Rows, nav and sheets get a hairline in light so Paper separates from Chalk. */
     val hairline: Boolean,
+    /** Selected chip, switch and check fill, and the text on it. */
+    val accent: Color,
+    val onAccent: Color,
+    /** The tide in Activity's ghost bars. */
+    val tide: Color,
 )
 
 val DarkSleepColors = SleepColors(
     dark = true, background = Ink, surface = InkRaised, surfaceHigh = InkHigh, line = InkLine,
     text = Chalk, muted = MutedDark, mark = Volt, danger = DangerOnDark, onDanger = Ink,
     toggleOff = ToggleOffDark, scrim = Color(0xBD02040F), hairline = false,
+    accent = Cobalt, onAccent = White, tide = Cobalt,
 )
 
 val LightSleepColors = SleepColors(
     dark = false, background = Chalk, surface = Paper, surfaceHigh = TileLight, line = LineLight,
     text = Ink, muted = MutedLight, mark = Cobalt, danger = DangerOnLight, onDanger = White,
     toggleOff = ToggleOffLight, scrim = Color(0x800A0F2E), hairline = true,
+    accent = Cobalt, onAccent = White, tide = Cobalt,
 )
+
+/**
+ * Roles while the phone is locked and the flood fills the screen. Same in both themes.
+ * Surfaces are translucent black over the flood, so text keeps its contrast on cobalt and deep cobalt.
+ * Danger turns volt because coral fails on cobalt.
+ */
+val FloodSleepColors = SleepColors(
+    dark = true, background = Cobalt, surface = Color(0x38000000), surfaceHigh = Color(0x52000000),
+    line = Color(0x47FFFFFF), text = White, muted = OnFlood, mark = Volt, danger = Volt, onDanger = Ink,
+    toggleOff = Color(0x66000000), scrim = Color(0xBD02040F), hairline = false,
+    accent = White, onAccent = Cobalt, tide = Volt,
+)
+
+/** Blends two role sets, so text and surfaces move with the flood instead of flipping. */
+fun lerpColors(a: SleepColors, b: SleepColors, f: Float): SleepColors = when {
+    f <= 0f -> a
+    f >= 1f -> b
+    else -> SleepColors(
+        dark = if (f > 0.5f) b.dark else a.dark,
+        background = lerp(a.background, b.background, f), surface = lerp(a.surface, b.surface, f),
+        surfaceHigh = lerp(a.surfaceHigh, b.surfaceHigh, f), line = lerp(a.line, b.line, f),
+        text = lerp(a.text, b.text, f), muted = lerp(a.muted, b.muted, f), mark = lerp(a.mark, b.mark, f),
+        danger = lerp(a.danger, b.danger, f), onDanger = lerp(a.onDanger, b.onDanger, f),
+        toggleOff = lerp(a.toggleOff, b.toggleOff, f), scrim = lerp(a.scrim, b.scrim, f),
+        hairline = if (f > 0.5f) b.hairline else a.hairline,
+        accent = lerp(a.accent, b.accent, f), onAccent = lerp(a.onAccent, b.onAccent, f), tide = lerp(a.tide, b.tide, f),
+    )
+}
 
 val LocalSleepColors = staticCompositionLocalOf { DarkSleepColors }
 val LocalReduceMotion = staticCompositionLocalOf { false }

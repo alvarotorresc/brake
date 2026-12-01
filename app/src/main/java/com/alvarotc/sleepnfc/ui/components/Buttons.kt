@@ -66,7 +66,7 @@ fun Modifier.sleepClickable(
         .clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = onClick)
 }
 
-enum class ButtonKind { Primary, Secondary, OnFlood, OnFloodDeep, Quiet, QuietOnFlood }
+enum class ButtonKind { Danger, Primary, Secondary, OnFlood, OnFloodDeep, Quiet, QuietOnFlood }
 
 @Composable
 fun SleepButton(
@@ -91,6 +91,7 @@ fun SleepButton(
         border = BorderStroke(2.dp, if (flood) White.copy(alpha = 0.3f) else colors.line)
     } else when (kind) {
         ButtonKind.Primary -> { bg = Cobalt; fg = White }
+        ButtonKind.Danger -> { bg = colors.danger; fg = colors.onDanger }
         ButtonKind.Secondary -> { bg = Color.Transparent; fg = colors.text; border = BorderStroke(2.5.dp, colors.text) }
         ButtonKind.OnFlood -> { bg = White; fg = Cobalt }
         ButtonKind.OnFloodDeep -> { bg = White; fg = DeepCobalt }
@@ -130,10 +131,10 @@ fun SleepButton(
 fun SleepChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
     val colors = Sleep.colors
     val bg = androidx.compose.animation.animateColorAsState(
-        if (selected) Cobalt else Color.Transparent, tween(SleepMotion.CHIP, easing = SleepMotion.EaseOut), label = "chipBg",
+        if (selected) colors.accent else Color.Transparent, tween(SleepMotion.CHIP, easing = SleepMotion.EaseOut), label = "chipBg",
     ).value
     val fg = androidx.compose.animation.animateColorAsState(
-        if (selected) White else colors.text, tween(SleepMotion.CHIP, easing = SleepMotion.EaseOut), label = "chipFg",
+        if (selected) colors.onAccent else colors.text, tween(SleepMotion.CHIP, easing = SleepMotion.EaseOut), label = "chipFg",
     ).value
     Row(
         modifier

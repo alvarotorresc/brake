@@ -33,7 +33,7 @@ fun SettingsScreen(
     vm: MainViewModel,
     themeMode: ThemeMode,
     onThemeMode: (ThemeMode) -> Unit,
-    onOpenApps: () -> Unit,
+    onOpenProfiles: () -> Unit,
     onOpenCodeEntry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -41,7 +41,7 @@ fun SettingsScreen(
     val snap = state.snapshot
     val locked = snap.state.isLocked
     val owner = state.mode == Mode.DEVICE_OWNER
-    val n = snap.blocked.size
+    val n = snap.profiles.size
     Column(modifier.fillMaxSize()) {
         AppBar("Settings", page = true)
         Column(
@@ -51,7 +51,7 @@ fun SettingsScreen(
             if (locked) Text("Locked. Most settings are off until you unlock.", color = c.muted, style = SleepType.bodySmall)
 
             Section("Blocking") {
-                SettingRow("Default profile", onClick = onOpenApps, value = if (n == 0) "No apps yet" else "$n ${if (n == 1) "app" else "apps"}", chevron = true)
+                SettingRow("Profiles", onClick = onOpenProfiles, value = "$n ${if (n == 1) "profile" else "profiles"}", chevron = true)
             }
 
             Section("Card") {

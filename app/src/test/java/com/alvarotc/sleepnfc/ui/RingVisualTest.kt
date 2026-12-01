@@ -26,7 +26,8 @@ class RingVisualTest {
         assertEquals(FloodTone.Deep, v.flood)
     }
 
-    @Test fun floodStaysOnHomeOnly() {
-        LockState.entries.forEach { assertEquals(FloodTone.None, lockVisual(it, homeVisible = false).flood) }
+    @Test fun floodDependsOnlyOnLockState() {
+        assertEquals(FloodTone.None, lockVisual(LockState.UNLOCKED).flood)
+        assertEquals(FloodTone.Cobalt, lockVisual(LockState.LOCKED_APP).flood)
     }
 }

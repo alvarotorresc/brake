@@ -85,6 +85,7 @@ fun SettingRow(
     divider: Boolean = false,
     value: String? = null,
     chevron: Boolean = false,
+    titleColor: Color? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
 ) {
     val c = Sleep.colors
@@ -99,7 +100,7 @@ fun SettingRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, Modifier.weight(1f), color = c.text, style = SleepType.row)
+        Text(title, Modifier.weight(1f), color = titleColor ?: c.text, style = SleepType.row)
         if (value != null) Text(value, color = c.text, style = SleepType.value)
         trailing?.invoke(this)
         if (chevron) GlyphIcon(Glyph.Chevron, c.muted, 18.dp)
@@ -109,7 +110,7 @@ fun SettingRow(
 @Composable
 fun SleepSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean, label: String) {
     val c = Sleep.colors
-    val track by animateColorAsState(if (checked) Cobalt else c.toggleOff, tween(200, easing = SleepMotion.EaseOut), label = "tg")
+    val track by animateColorAsState(if (checked) c.accent else c.toggleOff, tween(200, easing = SleepMotion.EaseOut), label = "tg")
     val x by animateDpAsState(if (checked) 28.dp else 4.dp, tween(200, easing = SleepMotion.EaseOut), label = "tgx")
     Box(
         Modifier
@@ -119,20 +120,20 @@ fun SleepSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: B
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .background(track),
     ) {
-        Box(Modifier.offset(x = x, y = 4.dp).size(24.dp).background(White, CircleShape))
+        Box(Modifier.offset(x = x, y = 4.dp).size(24.dp).background(if (checked) c.onAccent else White, CircleShape))
     }
 }
 
 @Composable
 fun SleepCheck(checked: Boolean, modifier: Modifier = Modifier) {
     val c = Sleep.colors
-    val bg by animateColorAsState(if (checked) Cobalt else Color.Transparent, tween(SleepMotion.CHIP, easing = SleepMotion.EaseOut), label = "ck")
+    val bg by animateColorAsState(if (checked) c.accent else Color.Transparent, tween(SleepMotion.CHIP, easing = SleepMotion.EaseOut), label = "ck")
     Box(
         modifier.size(26.dp).background(bg, RoundedCornerShape(8.dp))
             .then(if (checked) Modifier else Modifier.border(2.dp, c.muted, RoundedCornerShape(8.dp))),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) GlyphIcon(Glyph.Check, White, 18.dp)
+        if (checked) GlyphIcon(Glyph.Check, c.onAccent, 18.dp)
     }
 }
 
@@ -172,21 +173,21 @@ fun ErrorBlock(title: String, modifier: Modifier = Modifier, body: @Composable C
 
 /** Paper input with mono text, used for emergency codes. Same in both themes. */
 @Composable
-fun CodeField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+fun CodeField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, mono: Boolean = true) {
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        textStyle = SleepType.input.copy(color = Ink),
+        textStyle = (if (mono) SleepType.input else SleepType.row).copy(color = Ink),
         cursorBrush = SolidColor(Cobalt),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+        keyboardOptions = KeyboardOptions(capitalization = if (mono) KeyboardCapitalization.Characters else KeyboardCapitalization.Words, autoCorrectEnabled = !mono),
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
             Box(
                 Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).clip(TileShape).background(Paper).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (value.isEmpty()) Text(placeholder, color = Color(0xFF6B7299), style = SleepType.input)
+                if (value.isEmpty()) Text(placeholder, color = Color(0xFF6B7299), style = if (mono) SleepType.input else SleepType.row)
                 inner()
             }
         },
@@ -212,7 +213,7 @@ fun AppTile(packageName: String, modifier: Modifier = Modifier, size: androidx.c
 }
 
 @Composable
-fun CountTile(text: String, modifier: Modifier = Modifier, background: Color, color: Color, size: androidx.compose.ui.unit.Dp = 36.dp) {
+fun CountTile(text: String, modifier: Modifier = Modifier, background: Color = Sleep.colors.surfaceHigh, color: Color = Sleep.colors.text, size: androidx.compose.ui.unit.Dp = 36.dp) {
     Box(modifier.size(size).clip(TileShape).background(background), contentAlignment = Alignment.Center) {
         Text(text, color = color, style = SleepType.chipSmall)
     }

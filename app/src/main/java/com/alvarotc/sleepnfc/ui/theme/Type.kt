@@ -58,6 +58,7 @@ object SleepType {
     val nav = TextStyle(fontFamily = figtree(700), fontSize = 12.sp, lineHeight = 15.sp)
     val code = TextStyle(fontFamily = mono(500), fontSize = 14.sp, lineHeight = 20.sp)
     val codeLarge = TextStyle(fontFamily = mono(500), fontSize = 20.sp, lineHeight = 30.sp, letterSpacing = (-0.02).em)
+    val timer = TextStyle(fontFamily = mono(500), fontSize = 22.sp, lineHeight = 24.sp, letterSpacing = (-0.05).em, fontFeatureSettings = "tnum")
     val input = TextStyle(fontFamily = mono(500), fontSize = 16.sp, lineHeight = 22.sp)
 }
 

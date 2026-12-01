@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +67,15 @@ fun LockRing(
     val idleArc = colors.muted
 
     Box(modifier.size(size).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        if (style == RingStyle.Waiting) Pulses(size, colors.mark, reduce)
+        if (style == RingStyle.Waiting) {
+            val clock = if (reduce) null else rememberInfiniteTransition(label = "ringClock").animateFloat(
+                0f, SleepMotion.RING_CLOCK.toFloat(),
+                infiniteRepeatable(tween(SleepMotion.RING_CLOCK, easing = LinearEasing), RepeatMode.Restart),
+                label = "clock",
+            )
+            Pulses(size, colors.mark, clock)
+            CompositionLocalProvider(LocalRingClock provides clock) { Box(Modifier.size(size), contentAlignment = Alignment.Center, content = content) }
+        }
         Canvas(Modifier.size(size)) {
             val u = this.size.minDimension / 240f
             val c = Offset(this.size.width / 2f, this.size.height / 2f)
@@ -82,7 +93,7 @@ fun LockRing(
             }
             drawMainArc(c, 100f * u, u, closedNow, lerp(idleArc, Volt, closedNow))
         }
-        content()
+        if (style != RingStyle.Waiting) content()
     }
 }
 
@@ -99,10 +110,13 @@ private fun DrawScope.drawMainArc(c: Offset, r: Float, u: Float, closed: Float, 
     )
 }
 
+/** Shared loop clock in ms (0..RING_CLOCK) while the ring waits, null when motion is reduced or not waiting. */
+val LocalRingClock = compositionLocalOf<State<Float>?> { null }
+
 @Composable
-private fun Pulses(size: Dp, color: Color, reduce: Boolean) {
+private fun Pulses(size: Dp, color: Color, clock: State<Float>?) {
     val stroke = 1.5.dp
-    if (reduce) {
+    if (clock == null) {
         Canvas(Modifier.size(size)) {
             val r = this.size.minDimension * 0.4f
             drawCircle(color.copy(alpha = 0.2f), r * 1.12f, style = Stroke(stroke.toPx()))
@@ -110,15 +124,10 @@ private fun Pulses(size: Dp, color: Color, reduce: Boolean) {
         }
         return
     }
-    val phase by rememberInfiniteTransition(label = "pulses").animateFloat(
-        0f, SleepMotion.PULSE.toFloat(),
-        infiniteRepeatable(tween(SleepMotion.PULSE, easing = LinearEasing), RepeatMode.Restart),
-        label = "phase",
-    )
     Canvas(Modifier.size(size)) {
         val r = this.size.minDimension * 0.4f
         for (i in 0..2) {
-            val t = (((phase - SleepMotion.PULSE_OFFSET * i) % SleepMotion.PULSE + SleepMotion.PULSE) % SleepMotion.PULSE) / SleepMotion.PULSE
+            val t = (((clock.value - SleepMotion.PULSE_OFFSET * i) % SleepMotion.PULSE + SleepMotion.PULSE) % SleepMotion.PULSE) / SleepMotion.PULSE
             val e = SleepMotion.EaseOut.transform(t)
             drawCircle(color.copy(alpha = 0.6f * (1f - e)), r * (1f + 0.3f * e), style = Stroke(stroke.toPx()))
         }
