@@ -19,8 +19,22 @@ class ModeTest {
         assertEquals(Mode.SHIZUKU_NOT_INSTALLED, selectMode(false, false, false, false))
     }
 
-    @Test fun onlyOwnerAndShizukuAreReady() {
-        assertEquals(setOf(Mode.DEVICE_OWNER, Mode.SHIZUKU), Mode.entries.filter { it.ready }.toSet())
+    @Test fun onlyOwnerOwnAdbAndShizukuAreReady() {
+        assertEquals(setOf(Mode.DEVICE_OWNER, Mode.OWN_ADB, Mode.SHIZUKU), Mode.entries.filter { it.ready }.toSet())
+    }
+
+    @Test fun ownAdbSitsBetweenOwnerAndShizuku() {
+        assertEquals(Mode.DEVICE_OWNER, selectMode(true, true, true, true, ownAdbPaired = true))
+        assertEquals(Mode.OWN_ADB, selectMode(false, true, true, true, ownAdbPaired = true))
+        assertEquals(Mode.OWN_ADB, selectMode(false, false, false, false, ownAdbPaired = true))
+        assertEquals(Mode.SHIZUKU, selectMode(false, true, true, true, ownAdbPaired = false))
+    }
+
+    @Test fun routesToOwnAdbEnforcer() {
+        val owner = FakeEnforcer(); val shizuku = FakeEnforcer(); val adb = FakeEnforcer()
+        ModeEnforcer({ Mode.OWN_ADB }, owner, shizuku, adb).setLocked(true, setOf("a"))
+        assertEquals(1, adb.calls.size)
+        assertTrue(owner.calls.isEmpty() && shizuku.calls.isEmpty())
     }
 
     private fun routed(mode: Mode): Triple<FakeEnforcer, FakeEnforcer, ModeEnforcer> {
