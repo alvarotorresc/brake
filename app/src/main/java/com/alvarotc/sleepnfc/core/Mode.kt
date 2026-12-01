@@ -1,0 +1,62 @@
+package com.alvarotc.sleepnfc.core
+
+enum class Mode(val ready: Boolean) {
+    DEVICE_OWNER(true),
+    SHIZUKU(true),
+    SHIZUKU_NEEDS_PERMISSION(false),
+    SHIZUKU_NOT_RUNNING(false),
+    SHIZUKU_NOT_INSTALLED(false),
+}
+
+class EnforcerUnavailableException(message: String) : IllegalStateException(message)
+
+/** Pure enforcer selection: device owner wins, else Shizuku if installed, running and granted. */
+fun selectMode(
+    isDeviceOwner: Boolean,
+    shizukuInstalled: Boolean,
+    shizukuRunning: Boolean,
+    shizukuGranted: Boolean,
+): Mode = when {
+    isDeviceOwner -> Mode.DEVICE_OWNER
+    !shizukuRunning && !shizukuInstalled -> Mode.SHIZUKU_NOT_INSTALLED
+    !shizukuRunning -> Mode.SHIZUKU_NOT_RUNNING
+    !shizukuGranted -> Mode.SHIZUKU_NEEDS_PERMISSION
+    else -> Mode.SHIZUKU
+}
+
+/** Routes each call to the enforcer of the current mode; throws if none is usable (state stays untouched). */
+class ModeEnforcer(
+    private val mode: () -> Mode,
+    private val deviceOwner: Enforcer,
+    private val shizuku: Enforcer,
+) : Enforcer {
+    private fun current(): Enforcer = when (val m = mode()) {
+        Mode.DEVICE_OWNER -> deviceOwner
+        Mode.SHIZUKU -> shizuku
+        else -> throw EnforcerUnavailableException(
+            when (m) {
+                Mode.SHIZUKU_NOT_RUNNING -> "Shizuku is not running. Start it and try again."
+                Mode.SHIZUKU_NEEDS_PERMISSION -> "Shizuku permission not granted."
+                else -> "No enforcement available (not device owner, Shizuku missing)."
+            },
+        )
+    }
+
+    override fun setLocked(locked: Boolean, packages: Set<String>) = current().setLocked(locked, packages)
+    override fun setHardening(enabled: Boolean) = current().setHardening(enabled)
+    override fun release() = current().release()
+}
+
+/** Interprets the output of `pm suspend|unsuspend`. */
+object PmOutput {
+    private val errorMarkers = listOf("failure", "exception", "error", "unknown package", "not installed")
+    private val state = Regex("suspended state:\\s*(true|false)")
+
+    fun succeeded(exitCode: Int, output: String, suspended: Boolean): Boolean {
+        if (exitCode != 0) return false
+        val text = output.lowercase()
+        if (errorMarkers.any { it in text }) return false
+        val reported = state.find(text)?.groupValues?.get(1) ?: return true
+        return reported == suspended.toString()
+    }
+}
