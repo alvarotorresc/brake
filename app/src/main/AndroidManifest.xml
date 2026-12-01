@@ -28,6 +28,7 @@
 
     <!-- testOnly: lets a device owner be removed with `dpm remove-active-admin` (escape hatch, D21). -->
     <application
+        android:name=".SleepApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
