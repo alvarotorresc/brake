@@ -86,7 +86,10 @@ class LockController(
         if (matchIndex < 0) return Outcome.Denied(Reason.WRONG_CODE)
         val remaining = s.codes.filterIndexed { i, _ -> i != matchIndex }
         if (s.state.isLocked) {
-            val failed = enforcer.setLocked(false, toRestore(s))
+            val restore = toRestore(s)
+            val failed = enforcer.setLocked(false, restore)
+            // Nothing unlocked: keep the code, it is the only way out of an NFC lock without the card.
+            if (changedNothing(restore, failed)) return stayLocked(s, failed)
             store.save(unlockedCopy(s, failed).copy(codes = remaining, repairAllowed = true))
             Outcome.Success(LockState.UNLOCKED, failed)
         } else {
@@ -194,9 +197,20 @@ class LockController(
     }
 
     private suspend fun unlockLocked(s: Snapshot): Outcome<LockState> {
-        val failed = enforcer.setLocked(false, toRestore(s))
+        val restore = toRestore(s)
+        val failed = enforcer.setLocked(false, restore)
+        if (changedNothing(restore, failed)) return stayLocked(s, failed)
         store.save(unlockedCopy(s, failed))
         return Outcome.Success(LockState.UNLOCKED, failed)
+    }
+
+    /** True when an unlock call left every locked app suspended. A partial unlock still unlocks. */
+    private fun changedNothing(restore: Set<String>, failed: List<String>): Boolean =
+        restore.isNotEmpty() && failed.containsAll(restore)
+
+    private suspend fun stayLocked(s: Snapshot, failed: List<String>): Outcome<LockState> {
+        store.save(s.copy(failedPackages = failed))
+        return Outcome.Denied(Reason.UNLOCK_FAILED)
     }
 
     /** What unlock must restore: the persisted set, or (a lock saved before it existed) the locked profile's apps. */

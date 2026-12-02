@@ -339,6 +339,39 @@ class LockControllerTest {
         assertEquals(listOf("a.insta"), store.snapshot.failedPackages)
     }
 
+    @Test fun unlockThatChangesNothingStaysLockedSoTheCardCanRetry() {
+        ready()
+        run { c.tapCard(CARD) }
+        enforcer.failing = setOf("a.insta", "b.tiktok")
+        assertEquals(Outcome.Denied(Reason.UNLOCK_FAILED), run { c.tapCard(CARD) })
+        assertEquals(LockState.LOCKED_NFC, state())
+        assertEquals(listOf("a.insta", "b.tiktok"), store.snapshot.failedPackages)
+        enforcer.failing = emptySet()
+        assertEquals(LockState.UNLOCKED, (run { c.tapCard(CARD) } as Outcome.Success).value)
+        assertTrue(enforcer.suspended.isEmpty())
+        assertTrue(store.snapshot.failedPackages.isEmpty())
+    }
+
+    @Test fun appUnlockThatChangesNothingStaysLocked() {
+        ready()
+        run { c.lockFromApp() }
+        enforcer.failing = setOf("a.insta", "b.tiktok")
+        assertEquals(Outcome.Denied(Reason.UNLOCK_FAILED), run { c.unlockFromApp() })
+        assertEquals(LockState.LOCKED_APP, state())
+    }
+
+    @Test fun emergencyCodeIsKeptWhenTheUnlockChangesNothing() {
+        ready()
+        run { c.tapCard(CARD) }
+        enforcer.failing = setOf("a.insta", "b.tiktok")
+        assertEquals(Outcome.Denied(Reason.UNLOCK_FAILED), run { c.unlockWithCode(codes[0]) })
+        assertEquals(LockState.LOCKED_NFC, state())
+        assertEquals(EmergencyCodes.COUNT, store.snapshot.codes.size)
+        assertFalse(store.snapshot.repairAllowed)
+        enforcer.failing = emptySet()
+        assertEquals(LockState.UNLOCKED, (run { c.unlockWithCode(codes[0]) } as Outcome.Success).value)
+    }
+
     @Test fun enforcementExceptionLeavesStateUntouched() {
         ready()
         enforcer.throwOnLock = true

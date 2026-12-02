@@ -51,6 +51,9 @@ enum class Reason {
     INVALID_NAME,
     NAME_TAKEN,
     LAST_PROFILE,
+
+    /** The unlock call changed none of the locked apps: the lock stays on so the card (or code) can retry. */
+    UNLOCK_FAILED,
 }
 
 sealed interface Outcome<out T> {

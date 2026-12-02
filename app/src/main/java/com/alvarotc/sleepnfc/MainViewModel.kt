@@ -356,5 +356,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         Reason.INVALID_NAME -> "Give the profile a name."
         Reason.NAME_TAKEN -> "Another profile already has that name."
         Reason.LAST_PROFILE -> "You need at least one profile."
+        Reason.UNLOCK_FAILED -> "Could not unlock: nothing changed. Still locked, try again."
     }
 }
