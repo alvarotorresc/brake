@@ -232,6 +232,22 @@ class LockController(
         edit(store.load()) { ProfileRules.setApps(it, id, packages, protectedPackages) }
     }
 
+    suspend fun setProfileSections(id: String, sections: Set<Section>): Outcome<Unit> = mutex.withLock {
+        edit(store.load()) { ProfileRules.setSections(it, id, sections) }
+    }
+
+    suspend fun setProfileDomains(id: String, domains: Set<String>): Outcome<Unit> = mutex.withLock {
+        edit(store.load()) { ProfileRules.setDomains(it, id, domains) }
+    }
+
+    suspend fun setAlwaysSections(sections: Set<Section>): Outcome<Unit> = mutex.withLock {
+        edit(store.load()) { GuardRules.setAlwaysSections(it, sections) }
+    }
+
+    suspend fun setAlwaysDomains(domains: Set<String>): Outcome<Unit> = mutex.withLock {
+        edit(store.load()) { GuardRules.setAlwaysDomains(it, domains) }
+    }
+
     private suspend fun edit(s: Snapshot, rule: (Snapshot) -> Outcome<Snapshot>): Outcome<Unit> =
         when (val r = rule(s)) {
             is Outcome.Denied -> r
