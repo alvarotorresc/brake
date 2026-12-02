@@ -22,8 +22,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "app/src/main/res/drawable-nodpi"
 
 # source file (no extension) -> drawable name. Keep in step with core/Illustration.kt.
-# Four sources (tut-04-que-se-bloquea, pair-exito, pair-espera, empty-sin-conexion) are placeholders
-# to be regenerated; same names, so a re-run is all that is needed.
 TABLE: dict[str, str] = {
     "tut-01-que-hace": "ill_tut_que_hace",
     "tut-02-llave": "ill_tut_llave",
