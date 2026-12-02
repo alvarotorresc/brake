@@ -229,7 +229,7 @@ class LockController(
     private fun withSession(s: Snapshot): List<LockSession> {
         val start = s.lockedAtMillis ?: return s.sessions
         val via = if (s.state == LockState.LOCKED_NFC) LockVia.CARD else LockVia.APP
-        return (s.sessions + LockSession(start, clock(), via, s.activeProfile.name)).takeLast(MAX_SESSIONS)
+        return s.sessions + LockSession(start, clock(), via, s.activeProfile.name)
     }
 
     private fun cardMatches(s: Snapshot, secret: ByteArray): Boolean =
@@ -239,6 +239,5 @@ class LockController(
 
     companion object {
         const val MIN_SECRET_SIZE = 16
-        const val MAX_SESSIONS = 200
     }
 }

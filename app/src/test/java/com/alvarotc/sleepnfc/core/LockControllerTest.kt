@@ -468,16 +468,18 @@ class LockControllerTest {
         assertTrue(store.snapshot.sessions.isEmpty())
     }
 
-    @Test fun sessionsAccumulateAndAreCapped() {
+    @Test fun sessionsAccumulateWithoutCap() {
         ready()
-        repeat(LockController.MAX_SESSIONS + 5) { i ->
+        val total = 205
+        repeat(total) { i ->
             now = i * 10L
             run { c.lockFromApp() }
             now = i * 10L + 5
             run { c.unlockFromApp() }
         }
         val list = store.snapshot.sessions
-        assertEquals(LockController.MAX_SESSIONS, list.size)
-        assertEquals((LockController.MAX_SESSIONS + 4) * 10L, list.last().startMillis)
+        assertEquals(total, list.size)
+        assertEquals(0L, list.first().startMillis)
+        assertEquals((total - 1) * 10L, list.last().startMillis)
     }
 }
