@@ -177,14 +177,18 @@ fun ErrorBlock(title: String, modifier: Modifier = Modifier, body: @Composable C
 
 /** Paper input with mono text, used for emergency codes. Same in both themes. */
 @Composable
-fun CodeField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, mono: Boolean = true) {
+fun CodeField(
+    value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, mono: Boolean = true,
+    numeric: Boolean = false,
+) {
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
         textStyle = (if (mono) SleepType.input else SleepType.row).copy(color = Ink),
         cursorBrush = SolidColor(Cobalt),
-        keyboardOptions = KeyboardOptions(capitalization = if (mono) KeyboardCapitalization.Characters else KeyboardCapitalization.Words, autoCorrectEnabled = !mono),
+        keyboardOptions = if (numeric) KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+        else KeyboardOptions(capitalization = if (mono) KeyboardCapitalization.Characters else KeyboardCapitalization.Words, autoCorrectEnabled = !mono),
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
             Box(

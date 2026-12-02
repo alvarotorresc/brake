@@ -51,4 +51,17 @@ class StatsFormatTest {
         val at = java.time.LocalDateTime.of(2026, 3, 2, 23, 40).atZone(java.time.ZoneId.of("Europe/Madrid")).toInstant().toEpochMilli()
         assertEquals("23:40", StatsFormat.clock(at, java.time.ZoneId.of("Europe/Madrid")))
     }
+
+    @Test fun compactIsForSentences() {
+        assertEquals("2h", StatsFormat.compact(2 * 3_600_000L + 300L))
+        assertEquals("1h 12m", StatsFormat.compact(72 * 60_000L))
+        assertEquals("30m", StatsFormat.compact(30 * 60_000L - 200L))
+        assertEquals("0m", StatsFormat.compact(0L))
+    }
+
+    @Test fun dateTimeInZone() {
+        val zone = java.time.ZoneId.of("UTC")
+        val at = java.time.LocalDateTime.of(2026, 3, 5, 14, 20).atZone(zone).toInstant().toEpochMilli()
+        assertEquals("Thu 5 Mar, 14:20", StatsFormat.dateTime(at, zone))
+    }
 }
