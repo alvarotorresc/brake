@@ -1,9 +1,9 @@
 <resources>
-    <!-- Widget surface and text: Paper/Ink in light, InkRaised/Chalk in dark (ui/theme/Color.kt). -->
-    <color name="quick_surface">#FAFBFF</color>
-    <color name="quick_line">#D3D9EE</color>
-    <color name="quick_text">#0A0F2E</color>
-    <color name="quick_muted">#4A5075</color>
-    <color name="quick_cobalt">#2446FF</color>
-    <color name="quick_volt">#FFE14D</color>
+    <!-- Widget surface and text: card and text of the light theme (ui/theme/Color.kt). Cobalt is the flood, volt holds marigold. -->
+    <color name="quick_surface">#FBF9F5</color>
+    <color name="quick_line">#DDD6CA</color>
+    <color name="quick_text">#1F1C27</color>
+    <color name="quick_muted">#5D5764</color>
+    <color name="quick_cobalt">#2438D2</color>
+    <color name="quick_volt">#F4B73B</color>
 </resources>

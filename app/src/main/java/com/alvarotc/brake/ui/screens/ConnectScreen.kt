@@ -1,5 +1,6 @@
 package com.alvarotc.brake.ui.screens
 
+import com.alvarotc.brake.ui.components.BrakePanel
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -91,10 +92,7 @@ fun ConnectScreen(state: UiState, vm: MainViewModel, onClose: () -> Unit, modifi
                     color = c.muted, style = BrakeType.bodySmall,
                 )
                 SelectionContainer {
-                    Text(
-                        GRANT_COMMAND, color = c.text, style = BrakeType.code,
-                        modifier = Modifier.fillMaxWidth().background(c.surface, RowShape).padding(16.dp),
-                    )
+                    BrakePanel { Text(GRANT_COMMAND, color = c.text, style = BrakeType.code) }
                 }
             } else {
                 StatusPill(PillKind.Ok, "WRITE_SECURE_SETTINGS granted")
@@ -115,17 +113,17 @@ fun ConnectScreen(state: UiState, vm: MainViewModel, onClose: () -> Unit, modifi
 
             when (val p = pairing) {
                 PairingState.Idle -> Unit
-                PairingState.Searching -> Status(PillKind.Off, "Looking for the pairing dialog", "Open \"Pair device with pairing code\" now.")
+                PairingState.Searching -> Status(PillKind.Working, "Looking for the pairing dialog", "Open \"Pair device with pairing code\" now.")
                 is PairingState.WaitingForCode -> {
-                    Status(PillKind.Ok, "Waiting for the code", p.error ?: "Type it in the notification, or here if you use split screen.")
+                    Status(PillKind.Working, "Waiting for the code", p.error ?: "Type it in the notification, or here if you use split screen.")
                     CodeField(code, { code = it.filter { ch -> ch.isDigit() }.take(6) }, "6-digit code", mono = true)
                     BrakeButton(
                         "Pair", { PairingService.submitCode(context, code); code = "" },
                         enabled = PairingCode.parse(code) != null, block = true,
                     )
                 }
-                PairingState.Pairing -> Status(PillKind.Off, "Pairing", "One moment.")
-                PairingState.Verifying -> Status(PillKind.Off, "Checking the connection", "Connecting and running a test command.")
+                PairingState.Pairing -> Status(PillKind.Working, "Pairing", "One moment.")
+                PairingState.Verifying -> Status(PillKind.Working, "Checking the connection", "Connecting and running a test command.")
                 PairingState.Success -> Status(PillKind.Ok, "Connected", "Brake now uses its own connection.")
                 is PairingState.Failed -> ErrorBlock("Could not connect") {
                     Text(p.message, color = c.text, style = BrakeType.bodySmall)

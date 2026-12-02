@@ -1,5 +1,8 @@
 package com.alvarotc.brake.ui.screens
 
+import com.alvarotc.brake.ui.components.drawPh
+import com.alvarotc.brake.ui.components.PhIcon
+import com.alvarotc.brake.ui.components.Ph
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -38,19 +41,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.Pending
 import com.alvarotc.brake.ui.components.ButtonKind
-import com.alvarotc.brake.ui.components.Glyph
-import com.alvarotc.brake.ui.components.GlyphIcon
 import com.alvarotc.brake.ui.components.BrakeButton
 import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.cardLanding
-import com.alvarotc.brake.ui.components.drawGlyph
 import com.alvarotc.brake.ui.components.ping
-import com.alvarotc.brake.ui.theme.Cobalt
-import com.alvarotc.brake.ui.theme.DeepCobalt
-import com.alvarotc.brake.ui.theme.Ink
+import com.alvarotc.brake.ui.theme.FloodApp
+import com.alvarotc.brake.ui.theme.FloodCard
+import com.alvarotc.brake.ui.theme.OnMarigold
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
-import com.alvarotc.brake.ui.theme.Volt
+import com.alvarotc.brake.ui.theme.Marigold
 
 /** Sheet body for every flow that waits for a card tap. */
 @Composable
@@ -80,15 +80,16 @@ private fun CardStage(modifier: Modifier = Modifier) {
         label = "stageClock",
     )
     val loop = BrakeMotion.CARD_LOOP
+    val nfc = androidx.compose.ui.res.painterResource(Ph.Contactless)
     Box(
-        modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(28.dp)).background(Cobalt)
+        modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(28.dp)).background(FloodApp)
             .semantics { contentDescription = "Animation: a card taps the NFC zone on the back of the phone" },
     ) {
         Canvas(Modifier.matchParentSize()) {
             val cx = size.width / 2f
             val phoneW = 116.dp.toPx()
             val phoneTop = 30.dp.toPx()
-            drawRoundRect(DeepCobalt, Offset(cx - phoneW / 2, phoneTop), Size(phoneW, 230.dp.toPx()), CornerRadius(30.dp.toPx()))
+            drawRoundRect(FloodCard, Offset(cx - phoneW / 2, phoneTop), Size(phoneW, 230.dp.toPx()), CornerRadius(30.dp.toPx()))
             drawRoundRect(
                 Color.White.copy(alpha = 0.35f), Offset(cx - phoneW / 2 + 1.5.dp.toPx(), phoneTop + 1.5.dp.toPx()),
                 Size(phoneW - 3.dp.toPx(), 230.dp.toPx()), CornerRadius(28.5.dp.toPx()), style = Stroke(3.dp.toPx()),
@@ -101,18 +102,18 @@ private fun CardStage(modifier: Modifier = Modifier) {
             val zone = 56.dp.toPx()
             val zoneTop = phoneTop + 88.dp.toPx()
             translate(cx - zone / 2, zoneTop) {
-                drawGlyph(Glyph.Nfc, Volt, 2f, side = zone)
+                drawPh(nfc, Marigold, zone)
             }
             // The HTML pings from the top edge of the zone, not its middle.
             val center = Offset(cx, zoneTop)
             if (clock == null) {
-                drawCircle(Volt.copy(alpha = 0.8f), 45.dp.toPx() * 1.6f, center, style = Stroke(3.dp.toPx()))
+                drawCircle(Marigold.copy(alpha = 0.8f), 45.dp.toPx() * 1.6f, center, style = Stroke(3.dp.toPx()))
             } else {
                 for (i in 0..2) {
                     val ms = clock.value
                     val local = (((ms - 250f * i) % loop + loop) % loop) / loop
                     val p = ping(local)
-                    if (p.alpha > 0.001f) drawCircle(Volt.copy(alpha = p.alpha), 45.dp.toPx() * p.scale, center, style = Stroke(3.dp.toPx()))
+                    if (p.alpha > 0.001f) drawCircle(Marigold.copy(alpha = p.alpha), 45.dp.toPx() * p.scale, center, style = Stroke(3.dp.toPx()))
                 }
             }
         }
@@ -124,9 +125,9 @@ private fun CardStage(modifier: Modifier = Modifier) {
                     translationY = (1f - l) * 80.dp.toPx()
                     rotationZ = (1f - l) * 14f
                 }
-                .background(Volt, RoundedCornerShape(12.dp)),
+                .background(Marigold, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
-        ) { GlyphIcon(Glyph.CardSolid, Ink, 34.dp) }
+        ) { PhIcon(Ph.Key, OnMarigold, 32.dp) }
     }
 }
 
@@ -141,6 +142,6 @@ private fun Listening(modifier: Modifier = Modifier) {
     )
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).graphicsLayer { alpha = blink?.value ?: 1f }.background(c.mark, CircleShape))
-        Text("Listening for a card", color = c.text, style = BrakeType.row.copy(fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)))
+        Text("Listening for a card", color = c.text, style = BrakeType.row)
     }
 }

@@ -57,12 +57,12 @@ class QuickLockReceiver : BroadcastReceiver() {
 
 object QuickWidgetView {
     // Fixed brand tokens (ui/theme/Color.kt); RemoteViews cannot read the Compose theme.
-    private val ink = Color.parseColor("#0A0F2E")
-    private val chalk = Color.parseColor("#EEF1FA")
-    private val mutedLight = Color.parseColor("#4A5075")
-    private val mutedDark = Color.parseColor("#A3ACDB")
-    private val onFlood = Color.parseColor("#E7ECFF")
-    private val volt = Color.parseColor("#FFE14D")
+    private val ink = Color.parseColor("#1F1C27")
+    private val chalk = Color.parseColor("#F3EEE7")
+    private val mutedLight = Color.parseColor("#5D5764")
+    private val mutedDark = Color.parseColor("#B4ADB3")
+    private val onFlood = Color.parseColor("#E8EBFF")
+    private val volt = Color.parseColor("#F4B73B")
     private val white = Color.WHITE
 
     fun build(context: Context, model: WidgetModel): RemoteViews {

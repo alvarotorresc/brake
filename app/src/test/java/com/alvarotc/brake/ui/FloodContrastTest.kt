@@ -2,11 +2,11 @@ package com.alvarotc.brake.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import com.alvarotc.brake.ui.theme.Cobalt
-import com.alvarotc.brake.ui.theme.DeepCobalt
+import com.alvarotc.brake.ui.theme.FloodApp
 import com.alvarotc.brake.ui.theme.FloodBrakeColors
-import com.alvarotc.brake.ui.theme.Ink
-import com.alvarotc.brake.ui.theme.Volt
+import com.alvarotc.brake.ui.theme.FloodCard
+import com.alvarotc.brake.ui.theme.Marigold
+import com.alvarotc.brake.ui.theme.OnMarigold
 import com.alvarotc.brake.ui.theme.White
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,7 +25,7 @@ class FloodContrastTest {
     private fun surfaces(flood: Color) = listOf(flood, f.surface.compositeOver(flood), f.surfaceHigh.compositeOver(flood))
 
     private fun assertAa(name: String, fg: Color, minRatio: Float = 4.5f) {
-        listOf(Cobalt, DeepCobalt).forEach { flood ->
+        listOf(FloodApp, FloodCard).forEach { flood ->
             surfaces(flood).forEach { bg ->
                 val r = ratio(fg, bg)
                 assertTrue("$name on $bg: $r", r >= minRatio)
@@ -36,9 +36,40 @@ class FloodContrastTest {
     @Test fun primaryTextOnFlood() = assertAa("text", f.text)
     @Test fun secondaryTextOnFlood() = assertAa("muted", f.muted)
     @Test fun dangerTextOnFlood() = assertAa("danger", f.danger)
+    /** The code field paints the flood colour itself, in both tones of the flood. */
+    @Test fun placeholderInTheField() {
+        listOf(FloodApp, FloodCard).forEach { flood ->
+            val r = ratio(f.placeholder, flood)
+            assertTrue("placeholder on $flood: $r", r >= 4.5f)
+        }
+    }
+
+    /** Marigold stays out of the app roles on the flood too: only the key's bars and the warning use it. */
+    @Test fun marigoldOnTheFloodIsOnlyTheKeyAndTheWarning() {
+        val roles = listOf(f.accent, f.accentText, f.accentSoft, f.mark, f.tideAlt, f.text, f.muted)
+        assertTrue(roles.none { it == Marigold })
+    }
+
     @Test fun accentFillCarriesItsLabel() {
         assertTrue(ratio(f.onAccent, f.accent) >= 4.5f)
-        assertTrue(ratio(Ink, Volt) >= 4.5f)
-        assertTrue(ratio(Cobalt, White) >= 4.5f)
+        assertTrue(ratio(OnMarigold, Marigold) >= 4.5f)
+        assertTrue(ratio(FloodApp, White) >= 4.5f)
+    }
+
+    /** Control borders and the switch off track are graphics: 3:1 against the flood and its surfaces. */
+    @Test fun outlineOnFlood() {
+        listOf(FloodApp, FloodCard).forEach { flood ->
+            surfaces(flood).forEach { bg ->
+                val r = ratio(f.outline, bg)
+                assertTrue("outline on $bg: $r", r >= 3f)
+            }
+        }
+    }
+
+    @Test fun workingPillOnFlood() {
+        listOf(FloodApp, FloodCard).forEach { flood ->
+            val bg = f.accentSoft.compositeOver(flood)
+            assertTrue("working pill on $flood", ratio(f.onAccentSoft, bg) >= 4.5f)
+        }
     }
 }

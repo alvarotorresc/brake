@@ -21,57 +21,75 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 
-/** Theme-dependent roles. Flood, volt and cobalt are fixed tokens in Color.kt, identical in both themes. */
+/** Theme-dependent roles. Flood, marigold and flood tones are fixed tokens in Color.kt, identical in both themes. */
 @Immutable
 data class BrakeColors(
     val dark: Boolean,
+    /** Paper. */
     val background: Color,
+    /** Card: rows, panels, sheets, nav. */
     val surface: Color,
     val surfaceHigh: Color,
+    /** Decorative hairline and dividers. Never the only cue for a control: use [outline] for that. */
     val line: Color,
+    /** Borders of controls (chip, switch off track, empty check, field). 3:1 against paper and card. */
+    val outline: Color,
     val text: Color,
     val muted: Color,
-    /** Logo mark and waiting pulses: volt on ink, cobalt on chalk (volt is never text or ink-on-light). */
+    /** Logo mark, waiting pulses and focus ring. Never marigold: that is the key's colour. */
     val mark: Color,
     val danger: Color,
     val onDanger: Color,
-    val toggleOff: Color,
     val scrim: Color,
-    /** Rows, nav and sheets get a hairline in light so Paper separates from Chalk. */
+    /** Panels, nav and sheets get a hairline in light so card separates from paper. */
     val hairline: Boolean,
-    /** Selected chip, switch and check fill, and the text on it. */
+    /** Primary button, selected chip, switch on and check fill, and the text on it. */
     val accent: Color,
     val onAccent: Color,
-    /** Activity bars: the card part. */
+    /** The 4 dp lip under the primary button. */
+    val accentLip: Color,
+    /** Quiet accent fill: the "working" pill and the focus halo. */
+    val accentSoft: Color,
+    val onAccentSoft: Color,
+    /** Accent used as text or focus ring: lighter than [accent] in dark so it holds 4.5:1. */
+    val accentText: Color,
+    val placeholder: Color,
+    /** Activity bars: the key part. */
     val tide: Color,
-    /** Activity bars: the app part. Volt on ink, ink on chalk (volt vanishes on light), ink on the flood (volt is the card part there). */
+    /** Activity bars: the app part. */
     val tideAlt: Color,
 )
 
 val DarkBrakeColors = BrakeColors(
-    dark = true, background = Ink, surface = InkRaised, surfaceHigh = InkHigh, line = InkLine,
-    text = Chalk, muted = MutedDark, mark = Volt, danger = DangerOnDark, onDanger = Ink,
-    toggleOff = ToggleOffDark, scrim = Color(0xBD02040F), hairline = false,
-    accent = Cobalt, onAccent = White, tide = Cobalt, tideAlt = Volt,
+    dark = true, background = PaperDark, surface = CardDark, surfaceHigh = CardHighDark, line = HairlineDark,
+    outline = OutlineDark, text = TextDark, muted = TextSoftDark, mark = AccentTextDark, danger = DangerDark,
+    onDanger = PaperDark, scrim = ScrimDark, hairline = false,
+    accent = AccentDark, onAccent = White, accentLip = AccentLipDark, accentSoft = AccentSoftDark,
+    onAccentSoft = OnAccentSoftDark, accentText = AccentTextDark, placeholder = PlaceholderDark,
+    tide = AccentDark, tideAlt = AccentTextDark,
 )
 
 val LightBrakeColors = BrakeColors(
-    dark = false, background = Chalk, surface = Paper, surfaceHigh = TileLight, line = LineLight,
-    text = Ink, muted = MutedLight, mark = Cobalt, danger = DangerOnLight, onDanger = White,
-    toggleOff = ToggleOffLight, scrim = Color(0x800A0F2E), hairline = true,
-    accent = Cobalt, onAccent = White, tide = Cobalt, tideAlt = Ink,
+    dark = false, background = PaperLight, surface = CardLight, surfaceHigh = CardHighLight, line = HairlineLight,
+    outline = OutlineLight, text = TextLight, muted = TextSoftLight, mark = AccentLight, danger = DangerLight,
+    onDanger = PaperLight, scrim = ScrimLight, hairline = true,
+    accent = AccentLight, onAccent = White, accentLip = AccentLipLight, accentSoft = AccentSoftLight,
+    onAccentSoft = AccentLight, accentText = AccentLight, placeholder = PlaceholderLight,
+    tide = AccentLight, tideAlt = TextLight,
 )
 
 /**
  * Roles while the phone is locked and the flood fills the screen. Same in both themes.
- * Surfaces are translucent black over the flood, so text keeps its contrast on cobalt and deep cobalt.
- * Danger turns volt because coral fails on cobalt.
+ * Surfaces are translucent black over the flood, so text keeps its contrast on both flood tones.
+ * Danger turns marigold because coral fails on the flood.
  */
 val FloodBrakeColors = BrakeColors(
-    dark = true, background = Cobalt, surface = Color(0x38000000), surfaceHigh = Color(0x52000000),
-    line = Color(0x47FFFFFF), text = White, muted = OnFlood, mark = Volt, danger = Volt, onDanger = Ink,
-    toggleOff = Color(0x66000000), scrim = Color(0xBD02040F), hairline = false,
-    accent = White, onAccent = Cobalt, tide = Volt, tideAlt = Ink,
+    dark = true, background = FloodApp, surface = FloodSurface, surfaceHigh = FloodSurfaceHigh,
+    line = FloodHairline, outline = FloodOutline, text = White, muted = FloodSoft, mark = White,
+    danger = Marigold, onDanger = OnMarigold, scrim = ScrimDark, hairline = false,
+    accent = White, onAccent = FloodApp, accentLip = FloodAccentLip, accentSoft = FloodAccentSoft,
+    onAccentSoft = White, accentText = White, placeholder = FloodPlaceholder,
+    tide = Marigold, tideAlt = White,
 )
 
 /** Blends two role sets, so text and surfaces move with the flood instead of flipping. */
@@ -82,12 +100,16 @@ fun lerpColors(a: BrakeColors, b: BrakeColors, f: Float): BrakeColors = when {
         dark = if (f > 0.5f) b.dark else a.dark,
         background = lerp(a.background, b.background, f), surface = lerp(a.surface, b.surface, f),
         surfaceHigh = lerp(a.surfaceHigh, b.surfaceHigh, f), line = lerp(a.line, b.line, f),
+        outline = lerp(a.outline, b.outline, f),
         text = lerp(a.text, b.text, f), muted = lerp(a.muted, b.muted, f), mark = lerp(a.mark, b.mark, f),
         danger = lerp(a.danger, b.danger, f), onDanger = lerp(a.onDanger, b.onDanger, f),
-        toggleOff = lerp(a.toggleOff, b.toggleOff, f), scrim = lerp(a.scrim, b.scrim, f),
+        scrim = lerp(a.scrim, b.scrim, f),
         hairline = if (f > 0.5f) b.hairline else a.hairline,
-        accent = lerp(a.accent, b.accent, f), onAccent = lerp(a.onAccent, b.onAccent, f), tide = lerp(a.tide, b.tide, f),
-        tideAlt = lerp(a.tideAlt, b.tideAlt, f),
+        accent = lerp(a.accent, b.accent, f), onAccent = lerp(a.onAccent, b.onAccent, f),
+        accentLip = lerp(a.accentLip, b.accentLip, f), accentSoft = lerp(a.accentSoft, b.accentSoft, f),
+        onAccentSoft = lerp(a.onAccentSoft, b.onAccentSoft, f), accentText = lerp(a.accentText, b.accentText, f),
+        placeholder = lerp(a.placeholder, b.placeholder, f),
+        tide = lerp(a.tide, b.tide, f), tideAlt = lerp(a.tideAlt, b.tideAlt, f),
     )
 }
 
@@ -127,13 +149,15 @@ fun BrakeTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Un
     val colors = if (dark) DarkBrakeColors else LightBrakeColors
     val scheme = if (dark) {
         darkColorScheme(
-            primary = Cobalt, onPrimary = White, tertiary = Volt, background = Ink, onBackground = Chalk,
-            surface = Ink, onSurface = Chalk, surfaceContainer = InkRaised, error = DangerOnDark,
+            primary = AccentDark, onPrimary = White, tertiary = Marigold, background = PaperDark, onBackground = TextDark,
+            surface = PaperDark, onSurface = TextDark, surfaceContainer = CardDark, surfaceContainerHigh = CardHighDark,
+            error = DangerDark, outline = OutlineDark, outlineVariant = HairlineDark,
         )
     } else {
         lightColorScheme(
-            primary = Cobalt, onPrimary = White, tertiary = Cobalt, background = Chalk, onBackground = Ink,
-            surface = Chalk, onSurface = Ink, surfaceContainer = Paper, error = DangerOnLight,
+            primary = AccentLight, onPrimary = White, tertiary = Marigold, background = PaperLight, onBackground = TextLight,
+            surface = PaperLight, onSurface = TextLight, surfaceContainer = CardLight, surfaceContainerHigh = CardHighLight,
+            error = DangerLight, outline = OutlineLight, outlineVariant = HairlineLight,
         )
     }
     CompositionLocalProvider(LocalBrakeColors provides colors, LocalReduceMotion provides rememberReduceMotion()) {

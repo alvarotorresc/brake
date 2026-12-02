@@ -1,3 +1,4 @@
 <resources>
-    <color name="window_bg">#EEF1FA</color>
+    <!-- Paper (ui/theme/Color.kt). -->
+    <color name="window_bg">#F2EEE8</color>
 </resources>

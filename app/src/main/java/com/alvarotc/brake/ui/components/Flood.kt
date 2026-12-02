@@ -18,8 +18,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
-import com.alvarotc.brake.ui.theme.Cobalt
-import com.alvarotc.brake.ui.theme.DeepCobalt
+import com.alvarotc.brake.ui.theme.FloodApp
+import com.alvarotc.brake.ui.theme.FloodCard
 import com.alvarotc.brake.ui.theme.Brake
 
 private const val WAVE = "M0 44V22C40 6 80 6 120 20s80 20 120 6 80-16 120-4v22z"
@@ -44,7 +44,7 @@ fun rememberFloodProgress(tone: FloodTone): State<Float> {
 fun FloodBackground(tone: FloodTone, progress: State<Float>, modifier: Modifier = Modifier) {
     val holder = remember { ToneHolder() }
     if (tone != FloodTone.None) holder.tone = tone
-    val color by animateColorAsState(if (holder.tone == FloodTone.Deep) DeepCobalt else Cobalt, tween(400), label = "floodColor")
+    val color by animateColorAsState(if (holder.tone == FloodTone.Deep) FloodCard else FloodApp, tween(400), label = "floodColor")
     val reduce = Brake.reduceMotion
     val wave = remember { PathParser().parsePathString(WAVE).toPath() }
     Canvas(modifier.fillMaxSize()) {
