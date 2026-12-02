@@ -27,7 +27,7 @@ class QuickLockWidget : AppWidgetProvider() {
         val pending = goAsync()
         QuickSurfaces.scope.launch {
             try {
-                val snapshot = (context.applicationContext as SleepApp).controller.snapshot()
+                val snapshot = (context.applicationContext as BrakeApp).controller.snapshot()
                 QuickSurfaces.remember(snapshot)
                 QuickSurfaces.updateWidgets(context, manager, ids, snapshot)
             } finally {

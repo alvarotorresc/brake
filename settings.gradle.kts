@@ -26,5 +26,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SleepNFC"
+rootProject.name = "Brake"
 include(":app")

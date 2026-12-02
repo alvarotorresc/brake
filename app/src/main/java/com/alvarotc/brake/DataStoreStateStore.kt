@@ -21,11 +21,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-internal val Context.sleepDataStore: DataStore<Preferences> by preferencesDataStore(name = "brake")
+internal val Context.brakeDataStore: DataStore<Preferences> by preferencesDataStore(name = "brake")
 
 class DataStoreStateStore(context: Context) : StateStore {
     private val appContext = context.applicationContext
-    private val ds = appContext.sleepDataStore
+    private val ds = appContext.brakeDataStore
 
     override suspend fun load(): Snapshot = toSnapshot(ds.data.first())
 

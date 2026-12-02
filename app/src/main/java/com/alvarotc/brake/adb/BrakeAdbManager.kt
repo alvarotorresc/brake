@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
  * libadb connection manager with our own key. The RSA key and its certificate live in no-backup app-private
  * storage and are never logged. Never call close() on this: it destroys the private key (use disconnect()).
  */
-class SleepAdbManager(context: Context) : AbsAdbConnectionManager() {
+class BrakeAdbManager(context: Context) : AbsAdbConnectionManager() {
     private val dir = context.noBackupFilesDir
     private val key: PrivateKey
     private val cert: Certificate
@@ -62,14 +62,14 @@ class SleepAdbManager(context: Context) : AbsAdbConnectionManager() {
 
     override fun getPrivateKey(): PrivateKey = key
     override fun getCertificate(): Certificate = cert
-    override fun getDeviceName(): String = "SleepNFC"
+    override fun getDeviceName(): String = "Brake"
 
     private fun selfSigned(pub: java.security.PublicKey, priv: PrivateKey): Certificate {
         val algorithm = "SHA512withRSA"
         val extensions = CertificateExtensions().apply {
             set("SubjectKeyIdentifier", SubjectKeyIdentifierExtension(KeyIdentifier(pub).identifier))
         }
-        val name = X500Name("CN=SleepNFC")
+        val name = X500Name("CN=Brake")
         val notBefore = Date(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1))
         val notAfter = Date(System.currentTimeMillis() + TimeUnit.DAYS.toMillis(365L * 30))
         val info = X509CertInfo().apply {

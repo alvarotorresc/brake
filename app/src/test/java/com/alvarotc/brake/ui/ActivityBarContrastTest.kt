@@ -2,10 +2,10 @@ package com.alvarotc.brake.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import com.alvarotc.brake.ui.theme.DarkSleepColors
-import com.alvarotc.brake.ui.theme.FloodSleepColors
-import com.alvarotc.brake.ui.theme.LightSleepColors
-import com.alvarotc.brake.ui.theme.SleepColors
+import com.alvarotc.brake.ui.theme.DarkBrakeColors
+import com.alvarotc.brake.ui.theme.FloodBrakeColors
+import com.alvarotc.brake.ui.theme.LightBrakeColors
+import com.alvarotc.brake.ui.theme.BrakeColors
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,13 +18,13 @@ class ActivityBarContrastTest {
         return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
     }
 
-    private fun check(name: String, c: SleepColors, minTide: Float, minAlt: Float = 3f) {
+    private fun check(name: String, c: BrakeColors, minTide: Float, minAlt: Float = 3f) {
         assertTrue("$name tide: ${ratio(c.tide, c.background)}", ratio(c.tide, c.background) >= minTide)
         assertTrue("$name tideAlt: ${ratio(c.tideAlt, c.background)}", ratio(c.tideAlt, c.background) >= minAlt)
         assertTrue("$name parts differ: ${ratio(c.tide, c.tideAlt)}", ratio(c.tide, c.tideAlt) >= 1.5f)
     }
 
-    @Test fun light() = check("light", LightSleepColors, 3f)
-    @Test fun dark() = check("dark", DarkSleepColors, 2.5f)
-    @Test fun flood() = check("flood", FloodSleepColors, 3f, minAlt = 2.5f)
+    @Test fun light() = check("light", LightBrakeColors, 3f)
+    @Test fun dark() = check("dark", DarkBrakeColors, 2.5f)
+    @Test fun flood() = check("flood", FloodBrakeColors, 3f, minAlt = 2.5f)
 }

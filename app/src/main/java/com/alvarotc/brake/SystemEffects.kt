@@ -32,7 +32,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class SystemEffects(context: Context) {
     private val context = context.applicationContext
-    private val ds = this.context.sleepDataStore
+    private val ds = this.context.brakeDataStore
     private val nm = this.context.getSystemService(NotificationManager::class.java)
     private val mutex = Mutex()
 
@@ -156,7 +156,7 @@ class EffectsStateStore(private val inner: StateStore, private val effects: Syst
 class EffectsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != SystemEffects.ACTION_RESYNC) return
-        val app = context.applicationContext as SleepApp
+        val app = context.applicationContext as BrakeApp
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {

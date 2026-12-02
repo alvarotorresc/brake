@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.ui.theme.Cobalt
 import com.alvarotc.brake.ui.theme.DeepCobalt
-import com.alvarotc.brake.ui.theme.Sleep
+import com.alvarotc.brake.ui.theme.Brake
 
 private const val WAVE = "M0 44V22C40 6 80 6 120 20s80 20 120 6 80-16 120-4v22z"
 
@@ -30,11 +30,11 @@ private class ToneHolder(var tone: FloodTone = FloodTone.Cobalt)
 @Composable
 fun rememberFloodProgress(tone: FloodTone): State<Float> {
     val target = if (tone == FloodTone.None) 0f else 1f
-    val reduce = Sleep.reduceMotion
+    val reduce = Brake.reduceMotion
     return animateFloatAsState(
         target,
-        if (reduce) tween(SleepMotion.CROSSFADE, easing = LinearEasing)
-        else tween(if (target == 1f) SleepMotion.FLOOD_RISE else SleepMotion.FLOOD_RECEDE, easing = SleepMotion.Drawer),
+        if (reduce) tween(BrakeMotion.CROSSFADE, easing = LinearEasing)
+        else tween(if (target == 1f) BrakeMotion.FLOOD_RISE else BrakeMotion.FLOOD_RECEDE, easing = BrakeMotion.Drawer),
         label = "flood",
     )
 }
@@ -45,7 +45,7 @@ fun FloodBackground(tone: FloodTone, progress: State<Float>, modifier: Modifier 
     val holder = remember { ToneHolder() }
     if (tone != FloodTone.None) holder.tone = tone
     val color by animateColorAsState(if (holder.tone == FloodTone.Deep) DeepCobalt else Cobalt, tween(400), label = "floodColor")
-    val reduce = Sleep.reduceMotion
+    val reduce = Brake.reduceMotion
     val wave = remember { PathParser().parsePathString(WAVE).toPath() }
     Canvas(modifier.fillMaxSize()) {
         val p = progress.value

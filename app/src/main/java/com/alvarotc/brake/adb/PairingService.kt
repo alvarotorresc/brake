@@ -15,7 +15,7 @@ import android.os.IBinder
 import android.util.Log
 import com.alvarotc.brake.MainActivity
 import com.alvarotc.brake.R
-import com.alvarotc.brake.SleepApp
+import com.alvarotc.brake.BrakeApp
 import com.alvarotc.brake.core.AdbOutcome
 import com.alvarotc.brake.core.PairingCode
 import com.alvarotc.brake.core.describe
@@ -52,7 +52,7 @@ object PairingSession {
 class PairingService : Service() {
     private val worker = Executors.newSingleThreadExecutor()
     private val cancelled = AtomicBoolean(false)
-    private val adb get() = (application as SleepApp).ownAdb
+    private val adb get() = (application as BrakeApp).ownAdb
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -144,12 +144,12 @@ class PairingService : Service() {
 
     private fun notifyResult(state: PairingState) {
         val text = when (state) {
-            PairingState.Success -> "SleepNFC is connected."
+            PairingState.Success -> "Brake is connected."
             is PairingState.Failed -> state.message
             else -> return
         }
         val nm = getSystemService(NotificationManager::class.java)
-        nm.notify(RESULT_ID, base().setContentTitle("SleepNFC").setContentText(text).setAutoCancel(true).build())
+        nm.notify(RESULT_ID, base().setContentTitle("Brake").setContentText(text).setAutoCancel(true).build())
     }
 
     private fun channel() {
@@ -202,7 +202,7 @@ class PairingService : Service() {
         private const val FG_ID = 41
         private const val RESULT_ID = 42
         private const val SEARCH_MS = 180_000L
-        private const val TAG = "SleepPairing"
+        private const val TAG = "BrakePairing"
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, PairingService::class.java))

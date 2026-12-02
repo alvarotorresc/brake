@@ -18,7 +18,7 @@ class QuickLockTileService : TileService() {
         render()
         // The process may be cold: load the persisted state, then draw it.
         QuickSurfaces.scope.launch {
-            QuickSurfaces.remember((application as SleepApp).controller.snapshot())
+            QuickSurfaces.remember((application as BrakeApp).controller.snapshot())
             QuickSurfaces.post { if (visible === this@QuickLockTileService) render() }
         }
     }

@@ -95,7 +95,7 @@ fun AdbOutcome.describe(unlocking: Boolean): String {
         AdbOutcome.WirelessDebuggingReverted ->
             "Wireless debugging switched itself off. Turn it on once on this Wi-Fi network and allow it, then try again."
         AdbOutcome.DiscoveryTimeout -> "Wireless debugging didn't answer. Try again."
-        AdbOutcome.NeedsPairing -> "SleepNFC lost its pairing. Pair again in Settings."
+        AdbOutcome.NeedsPairing -> "Brake lost its pairing. Pair again in Settings."
         is AdbOutcome.Failed -> "Could not reach Wireless debugging: $detail"
     }
 }

@@ -48,7 +48,7 @@ class TapPhaseTest {
     }
 
     @Test fun hintLoopFitsTheSharedClockWithThePulses() {
-        val c = com.alvarotc.brake.ui.components.SleepMotion
+        val c = com.alvarotc.brake.ui.components.BrakeMotion
         assertEquals(0, c.RING_CLOCK % c.HINT_LOOP)
         assertEquals(0, c.RING_CLOCK % c.PULSE)
         assertEquals(0, c.HINT_LOOP % c.PULSE_OFFSET)

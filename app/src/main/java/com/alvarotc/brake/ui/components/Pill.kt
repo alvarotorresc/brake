@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.ui.theme.Cobalt
 import com.alvarotc.brake.ui.theme.Ink
-import com.alvarotc.brake.ui.theme.Sleep
-import com.alvarotc.brake.ui.theme.SleepType
+import com.alvarotc.brake.ui.theme.Brake
+import com.alvarotc.brake.ui.theme.BrakeType
 import com.alvarotc.brake.ui.theme.Volt
 import com.alvarotc.brake.ui.theme.White
 
@@ -24,7 +24,7 @@ enum class PillKind { Unlocked, LockedCard, LockedApp, Ok, Off }
 /** A real status, never decoration: lock state or connection. */
 @Composable
 fun StatusPill(kind: PillKind, text: String, modifier: Modifier = Modifier) {
-    val c = Sleep.colors
+    val c = Brake.colors
     val bg: Color
     val fg: Color
     when (kind) {
@@ -42,6 +42,6 @@ fun StatusPill(kind: PillKind, text: String, modifier: Modifier = Modifier) {
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, color = fg, style = SleepType.pill, maxLines = 1)
+        Text(text, color = fg, style = BrakeType.pill, maxLines = 1)
     }
 }

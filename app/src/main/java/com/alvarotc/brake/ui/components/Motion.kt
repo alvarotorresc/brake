@@ -3,7 +3,7 @@ package com.alvarotc.brake.ui.components
 import androidx.compose.animation.core.CubicBezierEasing
 
 /** Curves and durations from the Motion table of the design. */
-object SleepMotion {
+object BrakeMotion {
     val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
     val EaseInOut = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
     val Drawer = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
@@ -36,9 +36,9 @@ fun tideFill(t: Float): Float {
     val x = t.coerceIn(0f, 1f)
     val low = 0.24f // remaining translate, so fill = 1 - low = 0.76
     val translate = when {
-        x < 0.45f -> 1f + (low - 1f) * SleepMotion.EaseInOut.transform(x / 0.45f)
+        x < 0.45f -> 1f + (low - 1f) * BrakeMotion.EaseInOut.transform(x / 0.45f)
         x < 0.70f -> low
-        else -> low + (1f - low) * SleepMotion.EaseInOut.transform((x - 0.70f) / 0.30f)
+        else -> low + (1f - low) * BrakeMotion.EaseInOut.transform((x - 0.70f) / 0.30f)
     }
     return 1f - translate
 }
@@ -47,9 +47,9 @@ fun tideFill(t: Float): Float {
 fun cardLanding(t: Float): Float {
     val x = t.coerceIn(0f, 1f)
     return when {
-        x < 0.40f -> SleepMotion.EaseOut.transform(x / 0.40f)
+        x < 0.40f -> BrakeMotion.EaseOut.transform(x / 0.40f)
         x < 0.70f -> 1f
-        else -> 1f - SleepMotion.EaseOut.transform((x - 0.70f) / 0.30f)
+        else -> 1f - BrakeMotion.EaseOut.transform((x - 0.70f) / 0.30f)
     }
 }
 
@@ -58,11 +58,11 @@ data class Ping(val scale: Float, val alpha: Float)
 
 fun ping(t: Float): Ping {
     val x = t.coerceIn(0f, 1f)
-    val scale = if (x < 0.38f) 0.3f else 0.3f + 2.3f * SleepMotion.EaseOut.transform((x - 0.38f) / 0.62f)
+    val scale = if (x < 0.38f) 0.3f else 0.3f + 2.3f * BrakeMotion.EaseOut.transform((x - 0.38f) / 0.62f)
     val alpha = when {
         x < 0.38f -> 0f
         x < 0.45f -> 0.9f * (x - 0.38f) / 0.07f
-        else -> 0.9f * (1f - SleepMotion.EaseOut.transform((x - 0.45f) / 0.55f))
+        else -> 0.9f * (1f - BrakeMotion.EaseOut.transform((x - 0.45f) / 0.55f))
     }
     return Ping(scale, alpha)
 }
@@ -81,9 +81,9 @@ data class TapFrame(
 fun tapPhase(t: Float): TapFrame {
     val x = t.coerceIn(0f, 1f)
     val distance = when {
-        x < 0.50f -> 1f - SleepMotion.EaseInOut.transform(x / 0.50f)
+        x < 0.50f -> 1f - BrakeMotion.EaseInOut.transform(x / 0.50f)
         x < 0.62f -> 0f
-        else -> SleepMotion.EaseInOut.transform((x - 0.62f) / 0.38f)
+        else -> BrakeMotion.EaseInOut.transform((x - 0.62f) / 0.38f)
     }
     val scale = if (x in 0.50f..0.62f) 1f - 0.1f * kotlin.math.sin(Math.PI * (x - 0.50f) / 0.12).toFloat() else 1f
     val ping = if (x in 0.50f..0.85f) (x - 0.50f) / 0.35f else -1f

@@ -23,7 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 
 /** Theme-dependent roles. Flood, volt and cobalt are fixed tokens in Color.kt, identical in both themes. */
 @Immutable
-data class SleepColors(
+data class BrakeColors(
     val dark: Boolean,
     val background: Color,
     val surface: Color,
@@ -48,14 +48,14 @@ data class SleepColors(
     val tideAlt: Color,
 )
 
-val DarkSleepColors = SleepColors(
+val DarkBrakeColors = BrakeColors(
     dark = true, background = Ink, surface = InkRaised, surfaceHigh = InkHigh, line = InkLine,
     text = Chalk, muted = MutedDark, mark = Volt, danger = DangerOnDark, onDanger = Ink,
     toggleOff = ToggleOffDark, scrim = Color(0xBD02040F), hairline = false,
     accent = Cobalt, onAccent = White, tide = Cobalt, tideAlt = Volt,
 )
 
-val LightSleepColors = SleepColors(
+val LightBrakeColors = BrakeColors(
     dark = false, background = Chalk, surface = Paper, surfaceHigh = TileLight, line = LineLight,
     text = Ink, muted = MutedLight, mark = Cobalt, danger = DangerOnLight, onDanger = White,
     toggleOff = ToggleOffLight, scrim = Color(0x800A0F2E), hairline = true,
@@ -67,7 +67,7 @@ val LightSleepColors = SleepColors(
  * Surfaces are translucent black over the flood, so text keeps its contrast on cobalt and deep cobalt.
  * Danger turns volt because coral fails on cobalt.
  */
-val FloodSleepColors = SleepColors(
+val FloodBrakeColors = BrakeColors(
     dark = true, background = Cobalt, surface = Color(0x38000000), surfaceHigh = Color(0x52000000),
     line = Color(0x47FFFFFF), text = White, muted = OnFlood, mark = Volt, danger = Volt, onDanger = Ink,
     toggleOff = Color(0x66000000), scrim = Color(0xBD02040F), hairline = false,
@@ -75,10 +75,10 @@ val FloodSleepColors = SleepColors(
 )
 
 /** Blends two role sets, so text and surfaces move with the flood instead of flipping. */
-fun lerpColors(a: SleepColors, b: SleepColors, f: Float): SleepColors = when {
+fun lerpColors(a: BrakeColors, b: BrakeColors, f: Float): BrakeColors = when {
     f <= 0f -> a
     f >= 1f -> b
-    else -> SleepColors(
+    else -> BrakeColors(
         dark = if (f > 0.5f) b.dark else a.dark,
         background = lerp(a.background, b.background, f), surface = lerp(a.surface, b.surface, f),
         surfaceHigh = lerp(a.surfaceHigh, b.surfaceHigh, f), line = lerp(a.line, b.line, f),
@@ -91,12 +91,12 @@ fun lerpColors(a: SleepColors, b: SleepColors, f: Float): SleepColors = when {
     )
 }
 
-val LocalSleepColors = staticCompositionLocalOf { DarkSleepColors }
+val LocalBrakeColors = staticCompositionLocalOf { DarkBrakeColors }
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
-object Sleep {
-    val colors: SleepColors
-        @Composable get() = LocalSleepColors.current
+object Brake {
+    val colors: BrakeColors
+        @Composable get() = LocalBrakeColors.current
     val reduceMotion: Boolean
         @Composable get() = LocalReduceMotion.current
 }
@@ -122,9 +122,9 @@ private fun rememberReduceMotion(): Boolean {
 }
 
 @Composable
-fun SleepTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+fun BrakeTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
     val dark = resolveDark(mode, isSystemInDarkTheme())
-    val colors = if (dark) DarkSleepColors else LightSleepColors
+    val colors = if (dark) DarkBrakeColors else LightBrakeColors
     val scheme = if (dark) {
         darkColorScheme(
             primary = Cobalt, onPrimary = White, tertiary = Volt, background = Ink, onBackground = Chalk,
@@ -136,7 +136,7 @@ fun SleepTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Un
             surface = Chalk, onSurface = Ink, surfaceContainer = Paper, error = DangerOnLight,
         )
     }
-    CompositionLocalProvider(LocalSleepColors provides colors, LocalReduceMotion provides rememberReduceMotion()) {
-        MaterialTheme(colorScheme = scheme, typography = SleepMaterialTypography, content = content)
+    CompositionLocalProvider(LocalBrakeColors provides colors, LocalReduceMotion provides rememberReduceMotion()) {
+        MaterialTheme(colorScheme = scheme, typography = BrakeMaterialTypography, content = content)
     }
 }

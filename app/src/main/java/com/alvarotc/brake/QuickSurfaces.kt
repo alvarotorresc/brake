@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Keeps the Quick Settings tile and the home-screen widget in step with the lock, and runs their taps.
- * Everything here works on a cold process: it goes through [SleepApp.controller] like the activity does.
+ * Everything here works on a cold process: it goes through [BrakeApp.controller] like the activity does.
  */
 object QuickSurfaces {
     /** Not tied to a service or receiver: a lock that is already enforcing must reach its save. */
@@ -63,7 +63,7 @@ object QuickSurfaces {
 
     /** Locks the default profile or unlocks an app lock, like the buttons in the app. OPEN_APP is the caller's job. */
     fun run(context: Context, action: QuickAction, onDone: () -> Unit = {}) {
-        val app = context.applicationContext as SleepApp
+        val app = context.applicationContext as BrakeApp
         if (action == QuickAction.OPEN_APP || !running.compareAndSet(false, true)) {
             onDone()
             return

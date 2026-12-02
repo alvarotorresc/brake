@@ -63,12 +63,12 @@ import com.alvarotc.brake.core.Stats
 import com.alvarotc.brake.core.StatsFilter
 import com.alvarotc.brake.core.StatsFormat
 import com.alvarotc.brake.core.isLocked
-import com.alvarotc.brake.ui.components.SleepChip
-import com.alvarotc.brake.ui.components.SleepMotion
-import com.alvarotc.brake.ui.components.sleepClickable
-import com.alvarotc.brake.ui.theme.Sleep
-import com.alvarotc.brake.ui.theme.SleepColors
-import com.alvarotc.brake.ui.theme.SleepType
+import com.alvarotc.brake.ui.components.BrakeChip
+import com.alvarotc.brake.ui.components.BrakeMotion
+import com.alvarotc.brake.ui.components.brakeClickable
+import com.alvarotc.brake.ui.theme.Brake
+import com.alvarotc.brake.ui.theme.BrakeColors
+import com.alvarotc.brake.ui.theme.BrakeType
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.delay
@@ -86,7 +86,7 @@ private fun StatsFilter.label() = when (this) {
     StatsFilter.APP -> "App"
 }
 
-private fun SleepColors.viaColor(via: LockVia): Color = if (via == LockVia.CARD) tide else tideAlt
+private fun BrakeColors.viaColor(via: LockVia): Color = if (via == LockVia.CARD) tide else tideAlt
 
 /** Whether a part of a bar counts under [filter]. A part that does not count is drawn grey, at the same height. */
 private fun StatsFilter.counts(via: LockVia) = this == StatsFilter.ALL || (this == StatsFilter.CARD) == (via == LockVia.CARD)
@@ -94,7 +94,7 @@ private fun StatsFilter.counts(via: LockVia) = this == StatsFilter.ALL || (this 
 /** Real numbers from the recorded sessions. The ongoing lock counts live; the clock ticks once a minute. */
 @Composable
 fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
-    val c = Sleep.colors
+    val c = Brake.colors
     var filter by rememberSaveable { mutableStateOf(StatsFilter.ALL) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -125,7 +125,7 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             if (showSample) SampleTag(Modifier.padding(top = 8.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatsFilter.values().forEach { f -> SleepChip(f.label(), selected = f == filter, onClick = { filter = f }, small = true) }
+                StatsFilter.values().forEach { f -> BrakeChip(f.label(), selected = f == filter, onClick = { filter = f }, small = true) }
             }
             WeekChart(stats, filter, Modifier.padding(top = 20.dp))
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,12 +133,12 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
                 StatBox("This week", StatsFormat.duration(stats.thisWeek.millis(filter)), Modifier.weight(1f))
                 StatBox("Streak", StatsFormat.streak(stats.streak(filter)), Modifier.weight(1f))
             }
-            Text("Recent sessions", Modifier.padding(top = 28.dp), color = c.text, style = SleepType.title)
+            Text("Recent sessions", Modifier.padding(top = 28.dp), color = c.text, style = BrakeType.title)
             val recent = stats.recent(RECENT_COUNT)
             if (recent.isEmpty()) {
                 Text(
                     "No sessions yet. Your first lock will show up here.",
-                    Modifier.padding(top = 8.dp).widthIn(max = 320.dp), color = c.muted, style = SleepType.body,
+                    Modifier.padding(top = 8.dp).widthIn(max = 320.dp), color = c.muted, style = BrakeType.body,
                 )
             } else {
                 val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -150,9 +150,9 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
                 Text(
                     if (sampleOn) "Show real data" else "Show sample data",
                     Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp).heightIn(min = 44.dp)
-                        .sleepClickable({ sampleOn = !sampleOn }, role = Role.Switch)
+                        .brakeClickable({ sampleOn = !sampleOn }, role = Role.Switch)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                    color = c.muted, style = SleepType.buttonQuiet, textAlign = TextAlign.Center,
+                    color = c.muted, style = BrakeType.buttonQuiet, textAlign = TextAlign.Center,
                 )
             }
             Box(Modifier.height(24.dp))
@@ -163,13 +163,13 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
 /** Marks the screen while it shows generated data, so it is never read as the owner's history. */
 @Composable
 private fun SampleTag(modifier: Modifier = Modifier) {
-    val c = Sleep.colors
+    val c = Brake.colors
     Row(
         modifier.border(1.5.dp, c.accent, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(Modifier.size(8.dp).background(c.accent, CircleShape))
-        Text("Sample data", color = c.text, style = SleepType.nav)
+        Text("Sample data", color = c.text, style = BrakeType.nav)
     }
 }
 
@@ -188,9 +188,9 @@ internal fun fittingValueSp(maxSp: Float, minSp: Float, maxWidthPx: Float, width
 
 @Composable
 private fun StatBox(label: String, value: String, modifier: Modifier) {
-    val c = Sleep.colors
+    val c = Brake.colors
     val measurer = rememberTextMeasurer()
-    val valueStyle = SleepType.value.copy(fontSize = VALUE_MAX_SP.sp)
+    val valueStyle = BrakeType.value.copy(fontSize = VALUE_MAX_SP.sp)
     Column(
         modifier.drawBehind {
             val r = 20.dp.toPx()
@@ -200,7 +200,7 @@ private fun StatBox(label: String, value: String, modifier: Modifier) {
             )
         }.padding(12.dp),
     ) {
-        Text(label, color = c.muted, style = SleepType.nav)
+        Text(label, color = c.muted, style = BrakeType.nav)
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp)) {
             val maxWidthPx = constraints.maxWidth.toFloat()
             val sp = remember(value, maxWidthPx, measurer) {
@@ -220,11 +220,11 @@ private fun StatBox(label: String, value: String, modifier: Modifier) {
  */
 @Composable
 private fun WeekChart(stats: Stats, filter: StatsFilter, modifier: Modifier) {
-    val c = Sleep.colors
-    val reduce = Sleep.reduceMotion
+    val c = Brake.colors
+    val reduce = Brake.reduceMotion
     val grow = remember { Animatable(if (reduce) 1f else 0f) }
     LaunchedEffect(reduce) {
-        if (reduce) grow.snapTo(1f) else grow.animateTo(1f, tween(BARS_GROW_MS, easing = SleepMotion.EaseOut))
+        if (reduce) grow.snapTo(1f) else grow.animateTo(1f, tween(BARS_GROW_MS, easing = BrakeMotion.EaseOut))
     }
     val dim = c.muted.copy(alpha = 0.4f)
     fun partColor(via: LockVia, counts: Boolean): Color = if (counts) c.viaColor(via) else dim
@@ -235,8 +235,8 @@ private fun WeekChart(stats: Stats, filter: StatsFilter, modifier: Modifier) {
 
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val axisStyle = SleepType.nav.copy(color = c.muted)
-    val barStyle = SleepType.nav.copy(color = c.text)
+    val axisStyle = BrakeType.nav.copy(color = c.muted)
+    val barStyle = BrakeType.nav.copy(color = c.text)
     val axisWidth = remember(scale, axisStyle) {
         val widest = scale.ticks.maxOf { measurer.measure(ChartAxis.tickLabel(it), axisStyle).size.width }
         with(density) { widest.toDp() } + 8.dp
@@ -295,7 +295,7 @@ private fun WeekChart(stats: Stats, filter: StatsFilter, modifier: Modifier) {
                     Text(
                         d,
                         Modifier.then(if (isToday) Modifier.background(c.accent, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp) else Modifier),
-                        color = if (isToday) c.onAccent else c.muted, style = SleepType.nav, textAlign = TextAlign.Center,
+                        color = if (isToday) c.onAccent else c.muted, style = BrakeType.nav, textAlign = TextAlign.Center,
                     )
                 }
             }
@@ -305,11 +305,11 @@ private fun WeekChart(stats: Stats, filter: StatsFilter, modifier: Modifier) {
 
 @Composable
 private fun animatePart(target: Color, reduce: Boolean): Color =
-    animateColorAsState(target, if (reduce) tween(0) else tween(SleepMotion.CHIP, easing = SleepMotion.EaseOut), label = "barPart").value
+    animateColorAsState(target, if (reduce) tween(0) else tween(BrakeMotion.CHIP, easing = BrakeMotion.EaseOut), label = "barPart").value
 
 @Composable
 private fun SessionRow(s: RecentSession, today: java.time.LocalDate, zone: ZoneId) {
-    val c = Sleep.colors
+    val c = Brake.colors
     val date = Instant.ofEpochMilli(s.startMillis).atZone(zone).toLocalDate()
     Column(
         Modifier.fillMaxWidth().drawBehind {
@@ -317,13 +317,13 @@ private fun SessionRow(s: RecentSession, today: java.time.LocalDate, zone: ZoneI
         }.padding(vertical = 12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(StatsFormat.dayLabel(date, today), Modifier.weight(1f), color = c.text, style = SleepType.row)
-            Text(StatsFormat.duration(s.endMillis - s.startMillis), color = c.text, style = SleepType.code)
+            Text(StatsFormat.dayLabel(date, today), Modifier.weight(1f), color = c.text, style = BrakeType.row)
+            Text(StatsFormat.duration(s.endMillis - s.startMillis), color = c.text, style = BrakeType.code)
         }
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 "${StatsFormat.timeRange(s.startMillis, if (s.ongoing) null else s.endMillis, zone)} · ${s.profileName}",
-                Modifier.weight(1f), color = c.muted, style = SleepType.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                Modifier.weight(1f), color = c.muted, style = BrakeType.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             ViaTag(s.via)
         }
@@ -332,13 +332,13 @@ private fun SessionRow(s: RecentSession, today: java.time.LocalDate, zone: ZoneI
 
 @Composable
 private fun ViaTag(via: LockVia) {
-    val c = Sleep.colors
+    val c = Brake.colors
     val color = c.viaColor(via)
     Row(
         Modifier.border(1.5.dp, color, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
-        Text(if (via == LockVia.CARD) "Card" else "App", color = c.text, style = SleepType.nav)
+        Text(if (via == LockVia.CARD) "Card" else "App", color = c.text, style = BrakeType.nav)
     }
 }

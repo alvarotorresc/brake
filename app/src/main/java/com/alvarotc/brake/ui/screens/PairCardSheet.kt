@@ -40,46 +40,46 @@ import com.alvarotc.brake.Pending
 import com.alvarotc.brake.ui.components.ButtonKind
 import com.alvarotc.brake.ui.components.Glyph
 import com.alvarotc.brake.ui.components.GlyphIcon
-import com.alvarotc.brake.ui.components.SleepButton
-import com.alvarotc.brake.ui.components.SleepMotion
+import com.alvarotc.brake.ui.components.BrakeButton
+import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.cardLanding
 import com.alvarotc.brake.ui.components.drawGlyph
 import com.alvarotc.brake.ui.components.ping
 import com.alvarotc.brake.ui.theme.Cobalt
 import com.alvarotc.brake.ui.theme.DeepCobalt
 import com.alvarotc.brake.ui.theme.Ink
-import com.alvarotc.brake.ui.theme.Sleep
-import com.alvarotc.brake.ui.theme.SleepType
+import com.alvarotc.brake.ui.theme.Brake
+import com.alvarotc.brake.ui.theme.BrakeType
 import com.alvarotc.brake.ui.theme.Volt
 
 /** Sheet body for every flow that waits for a card tap. */
 @Composable
 fun ColumnScope.PairCardSheetContent(pending: Pending, onCancel: () -> Unit) {
-    val c = Sleep.colors
+    val c = Brake.colors
     val (title, sub) = when (pending) {
         Pending.PAIR -> "Pair your card" to "Hold it flat against the back of the phone, near the top. Whatever is on it gets overwritten."
         Pending.REGENERATE -> "New emergency codes" to "Tap your current card. The 3 codes you have now stop working."
-        Pending.REMOVE_OWNER -> "Remove device owner" to "Tap your current card. You can uninstall SleepNFC afterwards."
+        Pending.REMOVE_OWNER -> "Remove device owner" to "Tap your current card. You can uninstall Brake afterwards."
         Pending.AUTHORIZE_REPAIR -> "Replace your card" to "Tap your current card to allow a new one. Then tap the new card."
         Pending.NONE -> "" to ""
     }
-    Text(title, color = c.text, style = SleepType.title)
-    Text(sub, Modifier.padding(top = 4.dp), color = c.muted, style = SleepType.body)
+    Text(title, color = c.text, style = BrakeType.title)
+    Text(sub, Modifier.padding(top = 4.dp), color = c.muted, style = BrakeType.body)
     CardStage(Modifier.padding(top = 18.dp, bottom = 14.dp))
     Listening(Modifier.padding(bottom = 18.dp))
-    SleepButton("Cancel", onCancel, kind = ButtonKind.Secondary, block = true)
+    BrakeButton("Cancel", onCancel, kind = ButtonKind.Secondary, block = true)
 }
 
 /** A card flies in, settles on the NFC zone, three volt rings ping out. 3 s loop. Reduced motion: held still. */
 @Composable
 private fun CardStage(modifier: Modifier = Modifier) {
-    val reduce = Sleep.reduceMotion
+    val reduce = Brake.reduceMotion
     val clock = if (reduce) null else rememberInfiniteTransition(label = "stage").animateFloat(
-        0f, SleepMotion.CARD_LOOP.toFloat(),
-        infiniteRepeatable(tween(SleepMotion.CARD_LOOP, easing = LinearEasing), RepeatMode.Restart),
+        0f, BrakeMotion.CARD_LOOP.toFloat(),
+        infiniteRepeatable(tween(BrakeMotion.CARD_LOOP, easing = LinearEasing), RepeatMode.Restart),
         label = "stageClock",
     )
-    val loop = SleepMotion.CARD_LOOP
+    val loop = BrakeMotion.CARD_LOOP
     Box(
         modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(28.dp)).background(Cobalt)
             .semantics { contentDescription = "Animation: a card taps the NFC zone on the back of the phone" },
@@ -132,15 +132,15 @@ private fun CardStage(modifier: Modifier = Modifier) {
 
 @Composable
 private fun Listening(modifier: Modifier = Modifier) {
-    val c = Sleep.colors
-    val reduce = Sleep.reduceMotion
+    val c = Brake.colors
+    val reduce = Brake.reduceMotion
     val blink = if (reduce) null else rememberInfiniteTransition(label = "listen").animateFloat(
         1f, 0.25f,
-        infiniteRepeatable(tween(800, easing = SleepMotion.EaseInOut), RepeatMode.Reverse),
+        infiniteRepeatable(tween(800, easing = BrakeMotion.EaseInOut), RepeatMode.Reverse),
         label = "blink",
     )
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).graphicsLayer { alpha = blink?.value ?: 1f }.background(c.mark, CircleShape))
-        Text("Listening for a card", color = c.text, style = SleepType.row.copy(fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)))
+        Text("Listening for a card", color = c.text, style = BrakeType.row.copy(fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)))
     }
 }

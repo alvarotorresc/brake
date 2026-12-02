@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 class TimedLockReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in ACTIONS) return
-        val app = context.applicationContext as SleepApp
+        val app = context.applicationContext as BrakeApp
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {

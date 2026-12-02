@@ -36,22 +36,22 @@ import com.alvarotc.brake.ui.components.Glyph
 import com.alvarotc.brake.ui.components.GlyphIcon
 import com.alvarotc.brake.ui.components.PillKind
 import com.alvarotc.brake.ui.components.SettingRow
-import com.alvarotc.brake.ui.components.SleepCheck
-import com.alvarotc.brake.ui.components.SleepGroup
-import com.alvarotc.brake.ui.components.SleepSwitch
+import com.alvarotc.brake.ui.components.BrakeCheck
+import com.alvarotc.brake.ui.components.BrakeGroup
+import com.alvarotc.brake.ui.components.BrakeSwitch
 import com.alvarotc.brake.ui.components.hairline
-import com.alvarotc.brake.ui.components.sleepClickable
-import com.alvarotc.brake.ui.theme.Sleep
-import com.alvarotc.brake.ui.theme.SleepType
+import com.alvarotc.brake.ui.components.brakeClickable
+import com.alvarotc.brake.ui.theme.Brake
+import com.alvarotc.brake.ui.theme.BrakeType
 
 @Composable
 fun BackHeader(title: String, onBack: () -> Unit) {
-    val c = Sleep.colors
+    val c = Brake.colors
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).sleepClickable(onBack).semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).brakeClickable(onBack).semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
             GlyphIcon(Glyph.Back, c.text, 24.dp)
         }
-        Text(title, color = c.text, style = SleepType.title, maxLines = 1)
+        Text(title, color = c.text, style = BrakeType.title, maxLines = 1)
     }
 }
 
@@ -70,7 +70,7 @@ fun AppPickerScreen(
     onSchedule: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val c = Sleep.colors
+    val c = Brake.colors
     val snap = state.snapshot
     val locked = snap.state.isLocked
     val profile = snap.profile(profileId)
@@ -88,35 +88,35 @@ fun AppPickerScreen(
             item { ProfileBlockedLists(profile, locked, vm) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 16.dp)) {
-                    if (locked) Text("Locked. Profiles can't change until you unlock.", color = c.muted, style = SleepType.bodySmall)
-                    SleepGroup {
+                    if (locked) Text("Locked. Profiles can't change until you unlock.", color = c.muted, style = BrakeType.bodySmall)
+                    BrakeGroup {
                         SettingRow("Name", onClick = onRename, enabled = !locked, value = profile.name, chevron = true)
                         SettingRow("Card locks this profile", divider = true, trailing = {
-                            SleepSwitch(isDefault, { if (it) vm.setDefaultProfile(profile.id) }, enabled = !locked && !isDefault, label = "Card locks this profile")
+                            BrakeSwitch(isDefault, { if (it) vm.setDefaultProfile(profile.id) }, enabled = !locked && !isDefault, label = "Card locks this profile")
                         })
                         SettingRow(
                             "Schedule", onClick = onSchedule, enabled = !locked, divider = true, chevron = true,
                             value = profile.schedule?.let(ScheduleFormat::summary) ?: "Off",
                         )
                         SettingRow("Allow a 5-minute pause", divider = true, trailing = {
-                            SleepSwitch(profile.pauseAllowed, { vm.setPauseAllowed(profile.id, it) }, enabled = !locked, label = "Allow a 5-minute pause")
+                            BrakeSwitch(profile.pauseAllowed, { vm.setPauseAllowed(profile.id, it) }, enabled = !locked, label = "Allow a 5-minute pause")
                         })
                         SettingRow(
                             "Delete profile", onClick = onDelete, enabled = !locked && snap.profiles.size > 1,
                             divider = true, titleColor = c.danger,
                         )
                     }
-                    Text("One pause a day while this profile is locked, never in strict mode.", color = c.muted, style = SleepType.bodySmall)
-                    if (snap.profiles.size == 1) Text("You need at least one profile.", color = c.muted, style = SleepType.bodySmall)
+                    Text("One pause a day while this profile is locked, never in strict mode.", color = c.muted, style = BrakeType.bodySmall)
+                    if (snap.profiles.size == 1) Text("You need at least one profile.", color = c.muted, style = BrakeType.bodySmall)
                     Text(
                         if (count == 0) "Pick the apps that pause when you lock."
                         else "$count ${if (count == 1) "app" else "apps"} pause when you lock.",
-                        color = c.muted, style = SleepType.body, modifier = Modifier.padding(top = 6.dp),
+                        color = c.muted, style = BrakeType.body, modifier = Modifier.padding(top = 6.dp),
                     )
                 }
             }
             if (state.apps.isEmpty()) {
-                item { Text("No apps found to block.", color = c.muted, style = SleepType.body) }
+                item { Text("No apps found to block.", color = c.muted, style = BrakeType.body) }
             }
             itemsIndexed(state.apps, key = { _, a -> a.packageName }) { i, app ->
                 val first = i == 0
@@ -128,7 +128,7 @@ fun AppPickerScreen(
                 val on = app.packageName in profile.apps
                 Row(
                     Modifier.fillMaxWidth()
-                        .sleepClickable({ vm.toggleApp(profile.id, app.packageName, !on) }, enabled = !locked, role = Role.Checkbox, shape = shape, pressScale = 0.99f)
+                        .brakeClickable({ vm.toggleApp(profile.id, app.packageName, !on) }, enabled = !locked, role = Role.Checkbox, shape = shape, pressScale = 0.99f)
                         .background(c.surface)
                         .then(hairline(c)?.let { Modifier.border(it, shape) } ?: Modifier)
                         .drawBehind { if (!first) drawLine(c.line, Offset(16.dp.toPx(), 0f), Offset(size.width - 16.dp.toPx(), 0f), 1.dp.toPx()) }
@@ -139,10 +139,10 @@ fun AppPickerScreen(
                 ) {
                     AppTile(app.packageName)
                     Column(Modifier.weight(1f)) {
-                        Text(app.label, color = c.text, style = SleepType.row, maxLines = 1)
-                        Text(app.packageName, color = c.muted, style = SleepType.label, maxLines = 1)
+                        Text(app.label, color = c.text, style = BrakeType.row, maxLines = 1)
+                        Text(app.packageName, color = c.muted, style = BrakeType.label, maxLines = 1)
                     }
-                    SleepCheck(on)
+                    BrakeCheck(on)
                 }
             }
         }

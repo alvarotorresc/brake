@@ -9,7 +9,7 @@ import com.alvarotc.brake.core.AppFilter
 data class AppEntry(val packageName: String, val label: String)
 
 /**
- * Every app with a launcher activity (system apps included), except SleepNFC, Settings,
+ * Every app with a launcher activity (system apps included), except Brake, Settings,
  * the dialer and the default home app.
  */
 object AppRepository {

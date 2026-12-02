@@ -24,12 +24,12 @@ import com.alvarotc.brake.core.isLocked
 import com.alvarotc.brake.ui.components.GroupLabel
 import com.alvarotc.brake.ui.components.PillKind
 import com.alvarotc.brake.ui.components.SettingRow
-import com.alvarotc.brake.ui.components.SleepChip
-import com.alvarotc.brake.ui.components.SleepGroup
-import com.alvarotc.brake.ui.components.SleepSwitch
+import com.alvarotc.brake.ui.components.BrakeChip
+import com.alvarotc.brake.ui.components.BrakeGroup
+import com.alvarotc.brake.ui.components.BrakeSwitch
 import com.alvarotc.brake.ui.components.StatusPill
-import com.alvarotc.brake.ui.theme.Sleep
-import com.alvarotc.brake.ui.theme.SleepType
+import com.alvarotc.brake.ui.theme.Brake
+import com.alvarotc.brake.ui.theme.BrakeType
 import com.alvarotc.brake.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
 
@@ -46,7 +46,7 @@ fun SettingsScreen(
     onOpenAlways: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val c = Sleep.colors
+    val c = Brake.colors
     val snap = state.snapshot
     val locked = snap.state.isLocked
     val owner = state.mode == Mode.DEVICE_OWNER
@@ -57,7 +57,7 @@ fun SettingsScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (locked) Text("Locked. Most settings are off until you unlock.", color = c.muted, style = SleepType.bodySmall)
+            if (locked) Text("Locked. Most settings are off until you unlock.", color = c.muted, style = BrakeType.bodySmall)
 
             Section("Blocking") {
                 SettingRow("Profiles", onClick = onOpenProfiles, value = "$n ${if (n == 1) "profile" else "profiles"}", chevron = true)
@@ -103,7 +103,7 @@ fun SettingsScreen(
                 }
             }
             if (snap.card != null && snap.repairAllowed) {
-                Text("Replacement allowed: the old card stops working.", color = c.muted, style = SleepType.bodySmall)
+                Text("Replacement allowed: the old card stops working.", color = c.muted, style = BrakeType.bodySmall)
             }
 
             Section("Recovery") {
@@ -119,13 +119,13 @@ fun SettingsScreen(
             }
             Text(
                 "While it's on, emergency codes won't unlock the phone. Your card still does, and it can't be turned off early.",
-                color = c.muted, style = SleepType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
+                color = c.muted, style = BrakeType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
             )
             Section("While locked") {
                 val context = LocalContext.current
                 val openAccess = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
                 SettingRow("Turn on Do Not Disturb while locked", trailing = {
-                    SleepSwitch(
+                    BrakeSwitch(
                         state.dndWhileLocked,
                         { on ->
                             vm.setDndWhileLocked(on)
@@ -141,14 +141,14 @@ fun SettingsScreen(
             }
             if (state.dndWhileLocked && !state.dndAccess) {
                 Text(
-                    "Allow SleepNFC under Do Not Disturb access. It starts working the next time you lock.",
-                    color = c.muted, style = SleepType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
+                    "Allow Brake under Do Not Disturb access. It starts working the next time you lock.",
+                    color = c.muted, style = BrakeType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
 
             Section("Protection") {
                 SettingRow("Harden", trailing = {
-                    SleepSwitch(snap.hardening, vm::setHardening, enabled = !locked && owner, label = "Harden")
+                    BrakeSwitch(snap.hardening, vm::setHardening, enabled = !locked && owner, label = "Harden")
                 })
                 if (owner) {
                     SettingRow(
@@ -162,14 +162,14 @@ fun SettingsScreen(
                 else "WARNING: ON blocks uninstall, safe mode, factory reset from Settings and DISABLES ADB (debugging features), " +
                     "which removes the escape hatch. Only change it while unlocked. Removing the device owner is needed to uninstall, " +
                     "only while unlocked, with the card.",
-                color = if (owner) c.danger else c.muted, style = SleepType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
+                color = if (owner) c.danger else c.muted, style = BrakeType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
             )
 
             Section("Appearance") {
                 SettingRow("Theme", trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ThemeMode.entries.forEach {
-                            SleepChip(
+                            BrakeChip(
                                 when (it) { ThemeMode.SYSTEM -> "System"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" },
                                 selected = it == themeMode, onClick = { onThemeMode(it) }, small = true,
                             )
@@ -199,7 +199,7 @@ fun SettingsScreen(
                 }
                 if (!owner) {
                     SettingRow(
-                        if (state.adb.paired) "Pair again" else "Connect SleepNFC",
+                        if (state.adb.paired) "Pair again" else "Connect Brake",
                         onClick = onOpenConnect, chevron = true, divider = true,
                     )
                     SettingRow(
@@ -209,11 +209,11 @@ fun SettingsScreen(
             }
             if (!owner && !state.adb.secureSettings) {
                 Text(
-                    "Grant it once from a computer so SleepNFC can switch Wireless debugging on by itself:",
-                    color = c.muted, style = SleepType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
+                    "Grant it once from a computer so Brake can switch Wireless debugging on by itself:",
+                    color = c.muted, style = BrakeType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
                 )
                 androidx.compose.foundation.text.selection.SelectionContainer {
-                    Text(GRANT_COMMAND, color = c.text, style = SleepType.code, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text(GRANT_COMMAND, color = c.text, style = BrakeType.code, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
         }
@@ -224,6 +224,6 @@ fun SettingsScreen(
 private fun Section(label: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column {
         GroupLabel(label)
-        SleepGroup(content = content)
+        BrakeGroup(content = content)
     }
 }

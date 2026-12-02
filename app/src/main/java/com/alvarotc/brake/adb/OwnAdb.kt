@@ -33,7 +33,7 @@ class OwnAdb(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("own_adb", Context.MODE_PRIVATE)
     private val discovery = NsdDiscovery(app)
-    val manager by lazy { SleepAdbManager(app) }
+    val manager by lazy { BrakeAdbManager(app) }
     private val env = AndroidEnv()
     private val connector = AdbConnector(env)
 
@@ -167,7 +167,7 @@ class OwnAdb(context: Context) {
     }
 
     private companion object {
-        const val TAG = "SleepAdb"
+        const val TAG = "BrakeAdb"
         const val EXEC_TIMEOUT_MS = 10_000L
         const val PAIRED = "paired"
         const val ADB_WIFI_ENABLED = "adb_wifi_enabled"

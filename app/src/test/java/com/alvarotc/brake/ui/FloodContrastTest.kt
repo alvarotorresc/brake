@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.alvarotc.brake.ui.theme.Cobalt
 import com.alvarotc.brake.ui.theme.DeepCobalt
-import com.alvarotc.brake.ui.theme.FloodSleepColors
+import com.alvarotc.brake.ui.theme.FloodBrakeColors
 import com.alvarotc.brake.ui.theme.Ink
 import com.alvarotc.brake.ui.theme.Volt
 import com.alvarotc.brake.ui.theme.White
@@ -19,7 +19,7 @@ class FloodContrastTest {
         return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
     }
 
-    private val f = FloodSleepColors
+    private val f = FloodBrakeColors
 
     /** Every surface a flooded screen puts text on: the flood, a row, a raised row. */
     private fun surfaces(flood: Color) = listOf(flood, f.surface.compositeOver(flood), f.surfaceHigh.compositeOver(flood))

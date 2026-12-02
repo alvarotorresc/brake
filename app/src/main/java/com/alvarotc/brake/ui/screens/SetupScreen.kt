@@ -20,19 +20,19 @@ import com.alvarotc.brake.core.isLocked
 import com.alvarotc.brake.ui.components.ErrorBlock
 import com.alvarotc.brake.ui.components.PillKind
 import com.alvarotc.brake.ui.components.RowShape
-import com.alvarotc.brake.ui.components.SleepButton
+import com.alvarotc.brake.ui.components.BrakeButton
 import com.alvarotc.brake.ui.components.StatusPill
-import com.alvarotc.brake.ui.theme.Sleep
-import com.alvarotc.brake.ui.theme.SleepType
+import com.alvarotc.brake.ui.theme.Brake
+import com.alvarotc.brake.ui.theme.BrakeType
 
 const val PROVISION_COMMAND = "adb shell dpm set-device-owner com.alvarotc.brake/.AdminReceiver"
 
 /** Shown while no enforcer is ready: the connection is not made yet. */
 @Composable
 fun SetupScreen(state: UiState, vm: MainViewModel, onConnect: () -> Unit, modifier: Modifier = Modifier) {
-    val c = Sleep.colors
+    val c = Brake.colors
     Column(modifier.fillMaxSize()) {
-        AppBar("SleepNFC")
+        AppBar("Brake")
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -40,35 +40,35 @@ fun SetupScreen(state: UiState, vm: MainViewModel, onConnect: () -> Unit, modifi
             StatusPill(PillKind.Off, "Not connected")
             if (state.snapshot.state.isLocked) {
                 ErrorBlock("Locked, but not connected.") {
-                    Text("Apps stay paused. Connect SleepNFC to unlock.", color = c.text, style = SleepType.bodySmall)
+                    Text("Apps stay paused. Connect Brake to unlock.", color = c.text, style = BrakeType.bodySmall)
                 }
             }
-            Text("SleepNFC needs a connection", color = c.text, style = SleepType.title)
+            Text("Brake needs a connection", color = c.text, style = BrakeType.title)
             Text(
-                "Option A, own connection (recommended): pair SleepNFC once with Wireless debugging. No other app needed.",
-                color = c.muted, style = SleepType.body,
+                "Option A, own connection (recommended): pair Brake once with Wireless debugging. No other app needed.",
+                color = c.muted, style = BrakeType.body,
             )
-            SleepButton("Connect SleepNFC", onConnect, block = true)
+            BrakeButton("Connect Brake", onConnect, block = true)
             Text(
                 "Option B, Shizuku: install Shizuku from the Play Store, start it with Wireless debugging (Developer options), then grant permission.",
-                color = c.muted, style = SleepType.body,
+                color = c.muted, style = BrakeType.body,
             )
-            SleepButton(
+            BrakeButton(
                 "Grant Shizuku permission", vm::requestShizukuPermission,
                 kind = com.alvarotc.brake.ui.components.ButtonKind.Secondary,
                 enabled = state.mode == Mode.SHIZUKU_NEEDS_PERMISSION, block = true,
             )
             Text(
                 "Option C, Device Owner (stronger): remove all accounts, private space, work profile and extra users, then run:",
-                color = c.muted, style = SleepType.body,
+                color = c.muted, style = BrakeType.body,
             )
             SelectionContainer {
                 Text(
-                    PROVISION_COMMAND, color = c.text, style = SleepType.code,
+                    PROVISION_COMMAND, color = c.text, style = BrakeType.code,
                     modifier = Modifier.fillMaxWidth().background(c.surface, RowShape).padding(16.dp),
                 )
             }
-            Text("See the README for details.", color = c.muted, style = SleepType.bodySmall)
+            Text("See the README for details.", color = c.muted, style = BrakeType.bodySmall)
         }
     }
 }

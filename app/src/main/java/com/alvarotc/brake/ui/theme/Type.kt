@@ -37,7 +37,7 @@ private fun mono(weight: Int) = FontFamily(
 )
 
 /** Type scale from the design: Archivo wide for voice, Figtree for reading, Martian Mono for codes. */
-object SleepType {
+object BrakeType {
     val display = TextStyle(fontFamily = archivo(850, 118f), fontSize = 32.sp, lineHeight = 32.sp, letterSpacing = (-0.03).em)
     val section = TextStyle(fontFamily = archivo(850, 118f), fontSize = 30.sp, lineHeight = 32.sp, letterSpacing = (-0.025).em)
     val page = TextStyle(fontFamily = archivo(850, 118f), fontSize = 28.sp, lineHeight = 32.sp, letterSpacing = (-0.03).em)
@@ -63,11 +63,11 @@ object SleepType {
 }
 
 /** Material components we still use pick their text from here. */
-val SleepMaterialTypography = Typography(
-    bodyLarge = SleepType.body,
-    bodyMedium = SleepType.body,
-    bodySmall = SleepType.bodySmall,
-    labelLarge = SleepType.button,
-    titleLarge = SleepType.title,
-    headlineMedium = SleepType.display,
+val BrakeMaterialTypography = Typography(
+    bodyLarge = BrakeType.body,
+    bodyMedium = BrakeType.body,
+    bodySmall = BrakeType.bodySmall,
+    labelLarge = BrakeType.button,
+    titleLarge = BrakeType.title,
+    headlineMedium = BrakeType.display,
 )

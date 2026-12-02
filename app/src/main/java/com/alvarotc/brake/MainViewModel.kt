@@ -83,7 +83,7 @@ data class UiState(
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
-    private val app = application as SleepApp
+    private val app = application as BrakeApp
     private val controller: LockController = app.controller
 
     private val _ui = MutableStateFlow(UiState())
@@ -387,7 +387,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     val secret = prefetchedSecret ?: withContext(Dispatchers.IO) { NfcCodec.read(tag) }
                     if (secret == null) {
-                        post("Not a SleepNFC card (or unreadable). Nothing changed.")
+                        post("Not a Brake card (or unreadable). Nothing changed.")
                     } else {
                         handleSecret(pending, secret)
                     }
@@ -411,7 +411,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             Pending.REMOVE_OWNER -> {
                 val r = controller.removeDeviceOwner(secret)
-                report(r) { "Device owner removed. You can uninstall SleepNFC now." }
+                report(r) { "Device owner removed. You can uninstall Brake now." }
                 if (r is Outcome.Success) {
                     _ui.update { it.copy(pending = Pending.NONE) }
                     refresh()

@@ -32,8 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.ui.theme.Cobalt
 import com.alvarotc.brake.ui.theme.DeepCobalt
-import com.alvarotc.brake.ui.theme.Sleep
-import com.alvarotc.brake.ui.theme.SleepType
+import com.alvarotc.brake.ui.theme.Brake
+import com.alvarotc.brake.ui.theme.BrakeType
 import com.alvarotc.brake.ui.theme.Volt
 import com.alvarotc.brake.ui.theme.White
 
@@ -42,21 +42,21 @@ import com.alvarotc.brake.ui.theme.White
  * Reduced motion drops the scale.
  */
 @Composable
-fun Modifier.sleepClickable(
+fun Modifier.brakeClickable(
     onClick: () -> Unit,
     enabled: Boolean = true,
     role: Role = Role.Button,
     shape: Shape = CircleShape,
     pressScale: Float = 0.97f,
-    focusColor: Color = Sleep.colors.mark,
+    focusColor: Color = Brake.colors.mark,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val focused by source.collectIsFocusedAsState()
-    val reduce = Sleep.reduceMotion
+    val reduce = Brake.reduceMotion
     val scale by animateFloatAsState(
         if (pressed && enabled && !reduce) pressScale else 1f,
-        tween(SleepMotion.PRESS, easing = SleepMotion.EaseOut),
+        tween(BrakeMotion.PRESS, easing = BrakeMotion.EaseOut),
         label = "press",
     )
     return this
@@ -69,7 +69,7 @@ fun Modifier.sleepClickable(
 enum class ButtonKind { Danger, Primary, Secondary, OnFlood, OnFloodDeep, Quiet, QuietOnFlood }
 
 @Composable
-fun SleepButton(
+fun BrakeButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -79,7 +79,7 @@ fun SleepButton(
     glyph: Glyph? = null,
     block: Boolean = false,
 ) {
-    val colors = Sleep.colors
+    val colors = Brake.colors
     val flood = kind == ButtonKind.OnFlood || kind == ButtonKind.OnFloodDeep || kind == ButtonKind.QuietOnFlood
     val quiet = kind == ButtonKind.Quiet || kind == ButtonKind.QuietOnFlood
     val bg: Color
@@ -107,7 +107,7 @@ fun SleepButton(
         modifier
             .then(if (block) Modifier.fillMaxWidth() else Modifier)
             .heightIn(min = height)
-            .sleepClickable(onClick, enabled, focusColor = if (flood) Volt else colors.mark)
+            .brakeClickable(onClick, enabled, focusColor = if (flood) Volt else colors.mark)
             .background(bg, CircleShape)
             .then(if (border != null) Modifier.border(border, CircleShape) else Modifier)
             .padding(horizontal = if (quiet) 16.dp else 28.dp),
@@ -118,9 +118,9 @@ fun SleepButton(
         Text(
             text, color = fg, textAlign = TextAlign.Center,
             style = when {
-                quiet -> SleepType.buttonQuiet
-                big -> SleepType.buttonXl
-                else -> SleepType.button
+                quiet -> BrakeType.buttonQuiet
+                big -> BrakeType.buttonXl
+                else -> BrakeType.button
             },
             textDecoration = if (kind == ButtonKind.QuietOnFlood) TextDecoration.Underline else null,
         )
@@ -128,23 +128,23 @@ fun SleepButton(
 }
 
 @Composable
-fun SleepChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
-    val colors = Sleep.colors
+fun BrakeChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
+    val colors = Brake.colors
     val bg = androidx.compose.animation.animateColorAsState(
-        if (selected) colors.accent else Color.Transparent, tween(SleepMotion.CHIP, easing = SleepMotion.EaseOut), label = "chipBg",
+        if (selected) colors.accent else Color.Transparent, tween(BrakeMotion.CHIP, easing = BrakeMotion.EaseOut), label = "chipBg",
     ).value
     val fg = androidx.compose.animation.animateColorAsState(
-        if (selected) colors.onAccent else colors.text, tween(SleepMotion.CHIP, easing = SleepMotion.EaseOut), label = "chipFg",
+        if (selected) colors.onAccent else colors.text, tween(BrakeMotion.CHIP, easing = BrakeMotion.EaseOut), label = "chipFg",
     ).value
     Row(
         modifier
             .defaultMinSize(minHeight = if (small) 36.dp else 44.dp)
-            .sleepClickable(onClick, role = Role.RadioButton, pressScale = 0.95f)
+            .brakeClickable(onClick, role = Role.RadioButton, pressScale = 0.95f)
             .background(bg, CircleShape)
             .then(if (selected) Modifier else Modifier.border(2.dp, colors.line, CircleShape))
             .padding(horizontal = if (small) 12.dp else 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, color = fg, style = if (small) SleepType.chipSmall else SleepType.chip)
+        Text(text, color = fg, style = if (small) BrakeType.chipSmall else BrakeType.chip)
     }
 }

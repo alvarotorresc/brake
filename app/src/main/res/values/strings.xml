@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">SleepNFC</string>
-    <string name="guard_service_description">Bloquea secciones de apps (Reels, Shorts) y sitios web que has elegido mientras SleepNFC está activo.</string>
+    <string name="app_name">Brake</string>
+    <string name="guard_service_description">Bloquea secciones de apps (Reels, Shorts) y sitios web que has elegido mientras Brake está activo.</string>
 </resources>

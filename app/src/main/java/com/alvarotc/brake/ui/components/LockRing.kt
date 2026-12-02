@@ -31,7 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.alvarotc.brake.ui.theme.Sleep
+import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.Volt
 import kotlin.math.PI
 
@@ -49,28 +49,28 @@ fun LockRing(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val colors = Sleep.colors
-    val reduce = Sleep.reduceMotion
+    val colors = Brake.colors
+    val reduce = Brake.reduceMotion
     val closedTarget = if (style == RingStyle.Waiting) 0f else 1f
-    val closeSpec = if (reduce) tween<Float>(SleepMotion.CROSSFADE, easing = LinearEasing)
-    else tween(if (closedTarget == 1f) SleepMotion.RING_CLOSE else SleepMotion.RING_OPEN, easing = SleepMotion.EaseOut)
+    val closeSpec = if (reduce) tween<Float>(BrakeMotion.CROSSFADE, easing = LinearEasing)
+    else tween(if (closedTarget == 1f) BrakeMotion.RING_CLOSE else BrakeMotion.RING_OPEN, easing = BrakeMotion.EaseOut)
     val closed by animateFloatAsState(closedTarget, closeSpec, label = "ringClosed")
     val sealed by animateFloatAsState(
         if (style == RingStyle.Sealed) 0.95f else 0f,
-        if (reduce) tween(SleepMotion.CROSSFADE)
-        else tween(SleepMotion.SEAL, delayMillis = if (style == RingStyle.Sealed) SleepMotion.SEAL_DELAY else 0),
+        if (reduce) tween(BrakeMotion.CROSSFADE)
+        else tween(BrakeMotion.SEAL, delayMillis = if (style == RingStyle.Sealed) BrakeMotion.SEAL_DELAY else 0),
         label = "ringSeal",
     )
-    val coreApp by animateFloatAsState(if (style == RingStyle.Closed) 1f else 0f, tween(SleepMotion.SEAL), label = "coreApp")
-    val coreCard by animateFloatAsState(if (style == RingStyle.Sealed) 1f else 0f, tween(SleepMotion.SEAL), label = "coreCard")
+    val coreApp by animateFloatAsState(if (style == RingStyle.Closed) 1f else 0f, tween(BrakeMotion.SEAL), label = "coreApp")
+    val coreCard by animateFloatAsState(if (style == RingStyle.Sealed) 1f else 0f, tween(BrakeMotion.SEAL), label = "coreCard")
     val idleTrack = colors.line
     val idleArc = colors.muted
 
     Box(modifier.size(size).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         if (style == RingStyle.Waiting) {
             val clock = if (reduce) null else rememberInfiniteTransition(label = "ringClock").animateFloat(
-                0f, SleepMotion.RING_CLOCK.toFloat(),
-                infiniteRepeatable(tween(SleepMotion.RING_CLOCK, easing = LinearEasing), RepeatMode.Restart),
+                0f, BrakeMotion.RING_CLOCK.toFloat(),
+                infiniteRepeatable(tween(BrakeMotion.RING_CLOCK, easing = LinearEasing), RepeatMode.Restart),
                 label = "clock",
             )
             Pulses(size, colors.mark, clock)
@@ -127,8 +127,8 @@ private fun Pulses(size: Dp, color: Color, clock: State<Float>?) {
     Canvas(Modifier.size(size)) {
         val r = this.size.minDimension * 0.4f
         for (i in 0..2) {
-            val t = (((clock.value - SleepMotion.PULSE_OFFSET * i) % SleepMotion.PULSE + SleepMotion.PULSE) % SleepMotion.PULSE) / SleepMotion.PULSE
-            val e = SleepMotion.EaseOut.transform(t)
+            val t = (((clock.value - BrakeMotion.PULSE_OFFSET * i) % BrakeMotion.PULSE + BrakeMotion.PULSE) % BrakeMotion.PULSE) / BrakeMotion.PULSE
+            val e = BrakeMotion.EaseOut.transform(t)
             drawCircle(color.copy(alpha = 0.6f * (1f - e)), r * (1f + 0.3f * e), style = Stroke(stroke.toPx()))
         }
     }
@@ -137,7 +137,7 @@ private fun Pulses(size: Dp, color: Color, clock: State<Float>?) {
 /** Ring content that cross-fades with the state. */
 @Composable
 fun <T> RingContent(state: T, content: @Composable (T) -> Unit) {
-    Crossfade(state, animationSpec = tween(SleepMotion.CROSSFADE), label = "ringContent") { content(it) }
+    Crossfade(state, animationSpec = tween(BrakeMotion.CROSSFADE), label = "ringContent") { content(it) }
 }
 
 /** The logo mark: open while waiting, closed when locked from the app, sealed when the card holds the key. */

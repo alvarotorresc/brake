@@ -84,6 +84,6 @@ class AdbEnforcer(private val context: Context, private val adb: OwnAdb) : Enfor
 
     companion object {
         const val PLAY_STORE = "com.android.vending"
-        private const val TAG = "SleepAdb"
+        private const val TAG = "BrakeAdb"
     }
 }

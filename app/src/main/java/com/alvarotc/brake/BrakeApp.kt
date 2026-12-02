@@ -9,7 +9,7 @@ import com.alvarotc.brake.core.Mode
 import com.alvarotc.brake.core.ModeEnforcer
 import com.alvarotc.brake.core.selectMode
 
-class SleepApp : Application() {
+class BrakeApp : Application() {
     val deviceOwner by lazy { DpmEnforcer(this) }
     val shizuku by lazy { ShizukuEnforcer(this) }
     val ownAdb by lazy { OwnAdb(this) }

@@ -23,7 +23,7 @@ import com.alvarotc.brake.ui.theme.ThemeStore
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import com.alvarotc.brake.ui.MainScreen
-import com.alvarotc.brake.ui.theme.SleepTheme
+import com.alvarotc.brake.ui.theme.BrakeTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val themeMode by themeStore.mode.collectAsState(initial = ThemeMode.SYSTEM)
-            SleepTheme(themeMode) {
+            BrakeTheme(themeMode) {
                 val state by vm.ui.collectAsState()
                 MainScreen(state, vm, themeMode) { mode -> lifecycleScope.launch { themeStore.set(mode) } }
             }

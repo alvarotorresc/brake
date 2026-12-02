@@ -34,8 +34,8 @@ import com.alvarotc.brake.ui.components.BottomNav
 import com.alvarotc.brake.ui.components.FloodBackground
 import com.alvarotc.brake.ui.components.FloodTone
 import com.alvarotc.brake.ui.components.MessageBanner
-import com.alvarotc.brake.ui.components.SleepMotion
-import com.alvarotc.brake.ui.components.SleepSheetHost
+import com.alvarotc.brake.ui.components.BrakeMotion
+import com.alvarotc.brake.ui.components.BrakeSheetHost
 import com.alvarotc.brake.ui.components.Tab
 import com.alvarotc.brake.ui.components.lockVisual
 import com.alvarotc.brake.ui.components.rememberFloodProgress
@@ -49,8 +49,8 @@ import com.alvarotc.brake.ui.screens.ScheduleSheetContent
 import com.alvarotc.brake.ui.screens.StrictSheetContent
 import com.alvarotc.brake.ui.screens.ProfileNameSheetContent
 import com.alvarotc.brake.ui.screens.ProfilesScreen
-import com.alvarotc.brake.ui.theme.FloodSleepColors
-import com.alvarotc.brake.ui.theme.LocalSleepColors
+import com.alvarotc.brake.ui.theme.FloodBrakeColors
+import com.alvarotc.brake.ui.theme.LocalBrakeColors
 import com.alvarotc.brake.ui.theme.lerpColors
 import androidx.compose.runtime.CompositionLocalProvider
 import com.alvarotc.brake.ui.screens.CodeEntrySheetContent
@@ -60,7 +60,7 @@ import com.alvarotc.brake.ui.screens.HomeScreen
 import com.alvarotc.brake.ui.screens.PairCardSheetContent
 import com.alvarotc.brake.ui.screens.SettingsScreen
 import com.alvarotc.brake.ui.screens.SetupScreen
-import com.alvarotc.brake.ui.theme.Sleep
+import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.ThemeMode
 
 private sealed interface SheetItem {
@@ -78,7 +78,7 @@ private sealed interface SheetItem {
 
 @Composable
 fun MainScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit) {
-    val c = Sleep.colors
+    val c = Brake.colors
     var connecting by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(c.background)) {
         when {
@@ -113,7 +113,7 @@ private fun SystemBars(lightIcons: Boolean) {
 private fun ReadyScreen(
     state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onConnect: () -> Unit,
 ) {
-    val base = Sleep.colors
+    val base = Brake.colors
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var profilesPage by rememberSaveable { mutableStateOf(false) }
     var alwaysPage by rememberSaveable { mutableStateOf(false) }
@@ -142,8 +142,8 @@ private fun ReadyScreen(
     FloodBackground(tone, flood)
 
     // Roles move with the flood, so text and surfaces never sit in the wrong palette while it rises or recedes.
-    val colors = lerpColors(base, FloodSleepColors, flood.value)
-    CompositionLocalProvider(LocalSleepColors provides colors) {
+    val colors = lerpColors(base, FloodBrakeColors, flood.value)
+    CompositionLocalProvider(LocalBrakeColors provides colors) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 val editing = editingProfile
@@ -157,7 +157,7 @@ private fun ReadyScreen(
                     tab == Tab.Settings && profilesPage -> ProfilesScreen(
                         state, onBack = { profilesPage = false }, onOpen = { editingProfile = it }, onNew = { nameFor = "" },
                     )
-                    else -> Crossfade(tab, animationSpec = tween(SleepMotion.CROSSFADE), label = "tab") { t ->
+                    else -> Crossfade(tab, animationSpec = tween(BrakeMotion.CROSSFADE), label = "tab") { t ->
                         when (t) {
                             Tab.Home -> HomeScreen(state, vm, onCustomDuration = { customDuration = true })
                             Tab.Activity -> ActivityScreen(state.snapshot)
@@ -177,8 +177,8 @@ private fun ReadyScreen(
             LaunchedEffect(state.message) { state.message?.let { last = it } }
             AnimatedVisibility(
                 state.message != null,
-                enter = fadeIn(tween(SleepMotion.CROSSFADE)) + expandVertically(tween(SleepMotion.CROSSFADE, easing = SleepMotion.EaseOut)),
-                exit = fadeOut(tween(120)) + shrinkVertically(tween(SleepMotion.CROSSFADE, easing = SleepMotion.EaseOut)),
+                enter = fadeIn(tween(BrakeMotion.CROSSFADE)) + expandVertically(tween(BrakeMotion.CROSSFADE, easing = BrakeMotion.EaseOut)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(BrakeMotion.CROSSFADE, easing = BrakeMotion.EaseOut)),
             ) {
                 MessageBanner(
                     state.message ?: last, vm::dismissMessage,
@@ -190,7 +190,7 @@ private fun ReadyScreen(
     }
 
     // Sheets keep the base theme: a solid panel over the scrim reads the same whether or not the phone is flooded.
-    SleepSheetHost(
+    BrakeSheetHost(
         sheet,
         onDismiss = when (sheet) {
             is SheetItem.Codes, null -> null

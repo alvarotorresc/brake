@@ -2,14 +2,14 @@ package com.alvarotc.brake.core
 
 import java.time.ZoneId
 
-/** Do Not Disturb as SleepNFC sees it: off, the priority-only filter it sets, or anything stricter the user chose. */
+/** Do Not Disturb as Brake sees it: off, the priority-only filter it sets, or anything stricter the user chose. */
 enum class DndFilter { OFF, PRIORITY, OTHER }
 
 enum class DndAction { NONE, TURN_ON, TURN_OFF, FORGET }
 
 /**
  * Decides what to do with Do Not Disturb for the current lock state. Meant to be called on every change,
- * so it is idempotent: it only ever undoes what SleepNFC itself turned on, and never overrides the user.
+ * so it is idempotent: it only ever undoes what Brake itself turned on, and never overrides the user.
  */
 object DndPolicy {
     fun decide(enabled: Boolean, locked: Boolean, accessGranted: Boolean, current: DndFilter, weTurnedItOn: Boolean): DndAction {

@@ -31,7 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.alvarotc.brake.ui.theme.Sleep
+import com.alvarotc.brake.ui.theme.Brake
 
 private val SheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 
@@ -41,14 +41,14 @@ private val SheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
  * by tapping outside or Back. Reduced motion: fade only.
  */
 @Composable
-fun <T : Any> SleepSheetHost(
+fun <T : Any> BrakeSheetHost(
     item: T?,
     onDismiss: (() -> Unit)?,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
-    val reduce = Sleep.reduceMotion
-    val c = Sleep.colors
+    val reduce = Brake.reduceMotion
+    val c = Brake.colors
     var shown by remember { mutableStateOf<T?>(null) }
     val progress = remember { Animatable(0f) }
     LaunchedEffect(item) {
@@ -56,12 +56,12 @@ fun <T : Any> SleepSheetHost(
             shown = item
             progress.animateTo(
                 1f,
-                if (reduce) tween(SleepMotion.CROSSFADE, easing = LinearEasing) else tween(SleepMotion.SHEET_IN, easing = SleepMotion.Drawer),
+                if (reduce) tween(BrakeMotion.CROSSFADE, easing = LinearEasing) else tween(BrakeMotion.SHEET_IN, easing = BrakeMotion.Drawer),
             )
         } else if (shown != null) {
             progress.animateTo(
                 0f,
-                if (reduce) tween(SleepMotion.CROSSFADE, easing = LinearEasing) else tween(SleepMotion.SHEET_OUT, easing = SleepMotion.Drawer),
+                if (reduce) tween(BrakeMotion.CROSSFADE, easing = LinearEasing) else tween(BrakeMotion.SHEET_OUT, easing = BrakeMotion.Drawer),
             )
             shown = null
         }

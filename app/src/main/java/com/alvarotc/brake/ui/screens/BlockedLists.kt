@@ -29,22 +29,22 @@ import com.alvarotc.brake.ui.components.ButtonKind
 import com.alvarotc.brake.ui.components.CodeField
 import com.alvarotc.brake.ui.components.GroupLabel
 import com.alvarotc.brake.ui.components.SettingRow
-import com.alvarotc.brake.ui.components.SleepButton
-import com.alvarotc.brake.ui.components.SleepGroup
-import com.alvarotc.brake.ui.components.SleepSwitch
-import com.alvarotc.brake.ui.theme.Sleep
-import com.alvarotc.brake.ui.theme.SleepType
+import com.alvarotc.brake.ui.components.BrakeButton
+import com.alvarotc.brake.ui.components.BrakeGroup
+import com.alvarotc.brake.ui.components.BrakeSwitch
+import com.alvarotc.brake.ui.theme.Brake
+import com.alvarotc.brake.ui.theme.BrakeType
 
 /** One switch per in-app section. [onChange] gets the whole new set. */
 @Composable
 fun SectionsGroup(sections: Set<Section>, enabled: Boolean, onChange: (Set<Section>) -> Unit) {
     Column {
         GroupLabel("Sections")
-        SleepGroup {
+        BrakeGroup {
             Section.entries.forEachIndexed { i, section ->
                 val label = SectionTable.label(section)
                 SettingRow(label, divider = i > 0, trailing = {
-                    SleepSwitch(section in sections, { onChange(sections.with(section, it)) }, enabled = enabled, label = label)
+                    BrakeSwitch(section in sections, { onChange(sections.with(section, it)) }, enabled = enabled, label = label)
                 })
             }
         }
@@ -54,7 +54,7 @@ fun SectionsGroup(sections: Set<Section>, enabled: Boolean, onChange: (Set<Secti
 /** Blocked websites: tap one to remove it, type a new one below. [onChange] gets the whole new set. */
 @Composable
 fun WebsitesGroup(domains: Set<String>, enabled: Boolean, onChange: (Set<String>) -> Unit) {
-    val c = Sleep.colors
+    val c = Brake.colors
     var text by rememberSaveable { mutableStateOf("") }
     var invalid by rememberSaveable { mutableStateOf(false) }
     val add = {
@@ -69,10 +69,10 @@ fun WebsitesGroup(domains: Set<String>, enabled: Boolean, onChange: (Set<String>
     }
     Column {
         GroupLabel("Websites")
-        SleepGroup {
+        BrakeGroup {
             domains.sorted().forEachIndexed { i, domain ->
                 SettingRow(domain, onClick = { onChange(domains - domain) }, enabled = enabled, divider = i > 0, trailing = {
-                    Text("Remove", color = c.muted, style = SleepType.value)
+                    Text("Remove", color = c.muted, style = BrakeType.value)
                 })
             }
             if (enabled) {
@@ -82,14 +82,14 @@ fun WebsitesGroup(domains: Set<String>, enabled: Boolean, onChange: (Set<String>
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CodeField(text, { text = it; invalid = false }, "example.com", Modifier.weight(1f), mono = false, url = true)
-                    SleepButton("Add", add, kind = ButtonKind.Secondary, enabled = text.isNotBlank())
+                    BrakeButton("Add", add, kind = ButtonKind.Secondary, enabled = text.isNotBlank())
                 }
             }
         }
         if (invalid) {
-            Text("That is not a valid website.", Modifier.padding(start = 4.dp, top = 6.dp), color = c.danger, style = SleepType.bodySmall)
+            Text("That is not a valid website.", Modifier.padding(start = 4.dp, top = 6.dp), color = c.danger, style = BrakeType.bodySmall)
         } else if (domains.isEmpty()) {
-            Text("No websites blocked.", Modifier.padding(start = 4.dp, top = 6.dp), color = c.muted, style = SleepType.bodySmall)
+            Text("No websites blocked.", Modifier.padding(start = 4.dp, top = 6.dp), color = c.muted, style = BrakeType.bodySmall)
         }
     }
 }
@@ -97,7 +97,7 @@ fun WebsitesGroup(domains: Set<String>, enabled: Boolean, onChange: (Set<String>
 /** Sections and websites blocked all the time, even when unlocked. Not editable while locked. */
 @Composable
 fun AlwaysBlockedScreen(state: UiState, vm: MainViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val c = Sleep.colors
+    val c = Brake.colors
     val snap = state.snapshot
     val locked = snap.state.isLocked
     BackHandler(onBack = onBack)
@@ -110,7 +110,7 @@ fun AlwaysBlockedScreen(state: UiState, vm: MainViewModel, onBack: () -> Unit, m
             Text(
                 if (locked) "Locked. These can't change until you unlock."
                 else "Blocked all the time, locked or not. Use it to keep YouTube without Shorts.",
-                color = c.muted, style = SleepType.body,
+                color = c.muted, style = BrakeType.body,
             )
             SectionsGroup(snap.alwaysSections, !locked, vm::setAlwaysSections)
             WebsitesGroup(snap.alwaysDomains, !locked, vm::setAlwaysDomains)
