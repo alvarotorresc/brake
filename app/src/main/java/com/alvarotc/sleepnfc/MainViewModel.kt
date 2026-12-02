@@ -17,6 +17,7 @@ import com.alvarotc.sleepnfc.core.Profile
 import com.alvarotc.sleepnfc.core.Reason
 import com.alvarotc.sleepnfc.core.SecretHasher
 import com.alvarotc.sleepnfc.core.Snapshot
+import com.alvarotc.sleepnfc.core.TapGate
 import kotlinx.coroutines.Dispatchers
 import rikka.shizuku.Shizuku
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -227,10 +228,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         report(controller.setHardening(enabled)) { if (enabled) "Hardening ON" else "Hardening OFF" }
     }
 
+    private val tapGate = TapGate(System::currentTimeMillis)
+
     /** Called from the NFC callback / intent (any thread). */
     fun onTag(tag: Tag, prefetchedSecret: ByteArray? = null) {
+        // One physical tap can reach us twice (launch intent + reader mode): only the first counts.
+        if (!tapGate.tryStart()) return
         viewModelScope.launch(Dispatchers.IO) {
-            guardedSuspend {
+            try { guardedSuspend {
                 val pending = _ui.value.pending
                 if (pending == Pending.PAIR) {
                     pair(tag)
@@ -242,7 +247,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         handleSecret(pending, secret)
                     }
                 }
-            }
+            } } finally { tapGate.finish() }
         }
     }
 
