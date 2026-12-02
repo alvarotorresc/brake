@@ -1,11 +1,5 @@
 package com.alvarotc.brake.ui.screens
 
-import com.alvarotc.brake.ui.components.brakeToggleRow
-import com.alvarotc.brake.ui.theme.Space
-import com.alvarotc.brake.ui.components.panelSlice
-import com.alvarotc.brake.ui.components.BrakeDivider
-import com.alvarotc.brake.ui.components.PhIcon
-import com.alvarotc.brake.ui.components.Ph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -28,34 +22,45 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.MainViewModel
+import com.alvarotc.brake.R
 import com.alvarotc.brake.UiState
 import com.alvarotc.brake.core.EmptyState
 import com.alvarotc.brake.core.ScheduleFormat
-import com.alvarotc.brake.help.Concept
-import com.alvarotc.brake.ui.components.EmptyStateView
-import com.alvarotc.brake.ui.components.GhostAppRows
 import com.alvarotc.brake.core.isLocked
+import com.alvarotc.brake.help.Concept
+import com.alvarotc.brake.i18n.asString
 import com.alvarotc.brake.ui.components.AppTile
-import com.alvarotc.brake.ui.components.PillKind
-import com.alvarotc.brake.ui.components.SettingRow
 import com.alvarotc.brake.ui.components.BrakeCheck
+import com.alvarotc.brake.ui.components.BrakeDivider
 import com.alvarotc.brake.ui.components.BrakeGroup
 import com.alvarotc.brake.ui.components.BrakeSwitch
-import com.alvarotc.brake.ui.components.hairline
+import com.alvarotc.brake.ui.components.EmptyStateView
+import com.alvarotc.brake.ui.components.GhostAppRows
+import com.alvarotc.brake.ui.components.Ph
+import com.alvarotc.brake.ui.components.PhIcon
+import com.alvarotc.brake.ui.components.PillKind
+import com.alvarotc.brake.ui.components.SettingRow
 import com.alvarotc.brake.ui.components.brakeClickable
+import com.alvarotc.brake.ui.components.brakeToggleRow
+import com.alvarotc.brake.ui.components.hairline
+import com.alvarotc.brake.ui.components.panelSlice
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
+import com.alvarotc.brake.ui.theme.Space
 
 @Composable
 fun BackHeader(title: String, onBack: () -> Unit) {
     val c = Brake.colors
+    val backLabel = stringResource(R.string.a11y_back)
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).brakeClickable(onBack).semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).brakeClickable(onBack).semantics { contentDescription = backLabel }, contentAlignment = Alignment.Center) {
             PhIcon(Ph.CaretLeft, c.text, 24.dp)
         }
         Text(title, color = c.text, style = BrakeType.title, maxLines = 1)
@@ -88,37 +93,39 @@ fun AppPickerScreen(
     }
     val isDefault = snap.defaultProfileId == profile.id
     val count = profile.apps.size
+    val keyLocksLabel = stringResource(R.string.picker_key_locks)
+    val pauseLabel = stringResource(R.string.picker_pause_allow)
     Column(modifier.fillMaxSize()) {
         BackHeader(profile.name, onBack)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             item { ProfileBlockedLists(profile, locked, vm) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 16.dp)) {
-                    if (locked) Text("Locked. Profiles can't change until you unlock.", color = c.muted, style = BrakeType.bodySmall)
+                    if (locked) Text(stringResource(R.string.picker_locked_note), color = c.muted, style = BrakeType.bodySmall)
                     BrakeGroup {
-                        SettingRow("Name", onClick = onRename, enabled = !locked, value = profile.name, chevron = true)
-                        SettingRow("Card locks this profile", divider = true, info = Concept.PROFILES, trailing = {
-                            BrakeSwitch(isDefault, { if (it) vm.setDefaultProfile(profile.id) }, enabled = !locked && !isDefault, label = "Card locks this profile")
+                        SettingRow(stringResource(R.string.picker_name), onClick = onRename, enabled = !locked, value = profile.name, chevron = true)
+                        SettingRow(keyLocksLabel, divider = true, info = Concept.PROFILES, trailing = {
+                            BrakeSwitch(isDefault, { if (it) vm.setDefaultProfile(profile.id) }, enabled = !locked && !isDefault, label = keyLocksLabel)
                         })
                         SettingRow(
-                            "Schedule", onClick = onSchedule, enabled = !locked, divider = true, chevron = true,
-                            value = profile.schedule?.let(ScheduleFormat::summary) ?: "Off",
+                            stringResource(R.string.picker_schedule), onClick = onSchedule, enabled = !locked, divider = true, chevron = true,
+                            value = profile.schedule?.let(ScheduleFormat::summary)?.asString() ?: stringResource(R.string.settings_off),
                         )
-                        SettingRow("Allow a 5-minute pause", divider = true, info = Concept.PAUSE, trailing = {
-                            BrakeSwitch(profile.pauseAllowed, { vm.setPauseAllowed(profile.id, it) }, enabled = !locked, label = "Allow a 5-minute pause")
+                        SettingRow(pauseLabel, divider = true, info = Concept.PAUSE, trailing = {
+                            BrakeSwitch(profile.pauseAllowed, { vm.setPauseAllowed(profile.id, it) }, enabled = !locked, label = pauseLabel)
                         })
                         SettingRow(
-                            "Delete profile", onClick = onDelete, enabled = !locked && snap.profiles.size > 1,
+                            stringResource(R.string.sheet_delete_profile), onClick = onDelete, enabled = !locked && snap.profiles.size > 1,
                             divider = true, titleColor = c.danger,
                         )
                     }
-                    Text("One pause a day while this profile is locked, never in strict mode.", color = c.muted, style = BrakeType.bodySmall)
-                    if (snap.profiles.size == 1) Text("You need at least one profile.", color = c.muted, style = BrakeType.bodySmall)
+                    Text(stringResource(R.string.picker_pause_note), color = c.muted, style = BrakeType.bodySmall)
+                    if (snap.profiles.size == 1) Text(stringResource(R.string.msg_last_profile), color = c.muted, style = BrakeType.bodySmall)
                     if (count == 0 && state.apps.isNotEmpty()) {
                         EmptyStateView(EmptyState.NO_APPS, illustrationWidth = 160.dp)
                     } else {
                         Text(
-                            "$count ${if (count == 1) "app" else "apps"} pause when you lock.",
+                            pluralStringResource(R.plurals.picker_apps_pause, count, count),
                             color = c.muted, style = BrakeType.body, modifier = Modifier.padding(top = 6.dp),
                         )
                     }
@@ -127,7 +134,7 @@ fun AppPickerScreen(
             if (state.apps.isEmpty()) {
                 // The scan runs after the first frame: ghost rows until it answers, then the honest "none".
                 if (!state.appsLoaded) item { GhostAppRows() }
-                else item { Text("No apps found to block.", color = c.muted, style = BrakeType.body) }
+                else item { Text(stringResource(R.string.picker_no_apps), color = c.muted, style = BrakeType.body) }
             }
             itemsIndexed(state.apps, key = { _, a -> a.packageName }) { i, app ->
                 val first = i == 0

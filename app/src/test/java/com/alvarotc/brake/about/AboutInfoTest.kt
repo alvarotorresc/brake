@@ -1,5 +1,7 @@
 package com.alvarotc.brake.about
 
+import com.alvarotc.brake.i18n.en
+import com.alvarotc.brake.i18n.stringEn
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,8 +12,8 @@ class AboutInfoTest {
     private val folder = File("src/main/assets/${LicenseCatalog.FOLDER}")
 
     @Test fun versionLineShowsNameAndBuild() {
-        assertEquals("1.4.0 (build 52)", AppVersion.format("1.4.0", 52))
-        assertEquals("0.1.0 (build 1)", AppVersion.format("0.1.0", 1))
+        assertEquals("1.4.0 (build 52)", AppVersion.format("1.4.0", 52).en())
+        assertEquals("0.1.0 (build 1)", AppVersion.format("0.1.0", 1).en())
     }
 
     @Test fun parsesEntriesAndSkipsCommentsBlanksAndBrokenLines() {
@@ -57,7 +59,7 @@ class AboutInfoTest {
 
     @Test fun whatsNewIsShortAndPlain() {
         assertTrue(WhatsNew.items.size in 1..6)
-        WhatsNew.items.forEach {
+        WhatsNew.items.map { stringEn(it) }.forEach {
             assertFalse(it.contains('—'))
             assertFalse(Regex("\\bcards?\\b", RegexOption.IGNORE_CASE).containsMatchIn(it))
         }

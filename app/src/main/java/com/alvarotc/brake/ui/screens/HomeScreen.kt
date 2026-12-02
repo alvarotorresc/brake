@@ -1,9 +1,5 @@
 package com.alvarotc.brake.ui.screens
 
-import com.alvarotc.brake.ui.theme.Space
-import com.alvarotc.brake.ui.components.BrakePanel
-import com.alvarotc.brake.ui.components.PhIcon
-import com.alvarotc.brake.ui.components.Ph
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -14,61 +10,69 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
-import com.alvarotc.brake.help.Concept
-import com.alvarotc.brake.help.InfoButton
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.produceState
-import kotlinx.coroutines.delay
-import com.alvarotc.brake.Busy
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.Busy
 import com.alvarotc.brake.MainViewModel
+import com.alvarotc.brake.R
 import com.alvarotc.brake.UiState
-import com.alvarotc.brake.core.LockState
-import com.alvarotc.brake.core.isLocked
+import com.alvarotc.brake.core.ErrorScope
 import com.alvarotc.brake.core.LockOrigin
+import com.alvarotc.brake.core.LockState
 import com.alvarotc.brake.core.PauseRules
 import com.alvarotc.brake.core.Reason
 import com.alvarotc.brake.core.StatsFormat
-import com.alvarotc.brake.ui.components.ButtonKind
-import com.alvarotc.brake.ui.components.BrakeChip
+import com.alvarotc.brake.core.isLocked
+import com.alvarotc.brake.help.Concept
+import com.alvarotc.brake.help.InfoButton
+import com.alvarotc.brake.i18n.asString
 import com.alvarotc.brake.ui.components.AppTile
+import com.alvarotc.brake.ui.components.BrakeButton
+import com.alvarotc.brake.ui.components.BrakeChip
+import com.alvarotc.brake.ui.components.BrakeMotion
+import com.alvarotc.brake.ui.components.BrakePanel
+import com.alvarotc.brake.ui.components.ButtonKind
 import com.alvarotc.brake.ui.components.CodeField
 import com.alvarotc.brake.ui.components.CountTile
-import com.alvarotc.brake.core.ErrorScope
 import com.alvarotc.brake.ui.components.ErrorBlock
 import com.alvarotc.brake.ui.components.LogoMark
-import com.alvarotc.brake.ui.components.heroLocked
+import com.alvarotc.brake.ui.components.Ph
+import com.alvarotc.brake.ui.components.PhIcon
 import com.alvarotc.brake.ui.components.PillKind
-import com.alvarotc.brake.ui.components.BrakeButton
-import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.StatusPill
-import com.alvarotc.brake.ui.theme.Marigold
+import com.alvarotc.brake.ui.components.heroLocked
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
+import com.alvarotc.brake.ui.theme.Marigold
+import com.alvarotc.brake.ui.theme.Space
+import kotlinx.coroutines.delay
 
 @Composable
 fun AppBar(title: String, modifier: Modifier = Modifier, page: Boolean = false, mark: @Composable (() -> Unit)? = null) {
@@ -107,7 +111,7 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LogoMark(heroLocked(ls, paused = pausedUntil != null), 28.dp)
-            Text("Brake", color = colors.text, style = BrakeType.brand)
+            Text(stringResource(R.string.app_name), color = colors.text, style = BrakeType.brand)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val heroSize = minOf(170.dp, (maxHeight - 500.dp).coerceAtLeast(120.dp))
@@ -124,31 +128,43 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
                                     LockState.LOCKED_APP -> PillKind.LockedApp
                                     LockState.LOCKED_NFC -> PillKind.LockedCard
                                 },
-                                if (pausedUntil != null) "Paused" else when (s) {
-                                    LockState.UNLOCKED -> "Unlocked"
-                                    LockState.LOCKED_APP -> when (snap.lockOrigin) {
-                                        LockOrigin.SCHEDULE -> "Scheduled lock"
-                                        LockOrigin.DURATION -> "Timed lock"
-                                        LockOrigin.MANUAL -> "Locked from app"
-                                    }
-                                    LockState.LOCKED_NFC -> "Locked by card"
-                                },
+                                stringResource(
+                                    if (pausedUntil != null) R.string.home_pill_paused else when (s) {
+                                        LockState.UNLOCKED -> R.string.home_pill_unlocked
+                                        LockState.LOCKED_APP -> when (snap.lockOrigin) {
+                                            LockOrigin.SCHEDULE -> R.string.home_pill_scheduled
+                                            LockOrigin.DURATION -> R.string.home_pill_timed
+                                            LockOrigin.MANUAL -> R.string.home_pill_locked_app
+                                        }
+                                        LockState.LOCKED_NFC -> R.string.home_pill_locked_key
+                                    },
+                                ),
                             )
                             if (s != LockState.UNLOCKED) InfoButton(Concept.LOCK_TYPES, Modifier.padding(start = 4.dp).offset(y = (-2).dp), height = 32.dp)
                         }
                         Text(
-                            if (pausedUntil != null) "Back in a moment." else when (s) {
-                                LockState.UNLOCKED -> "Ready when you are."
-                                LockState.LOCKED_APP -> "The phone can wait."
-                                LockState.LOCKED_NFC -> "Your card has the key."
-                            },
+                            stringResource(
+                                if (pausedUntil != null) R.string.home_head_paused else when (s) {
+                                    LockState.UNLOCKED -> R.string.home_head_unlocked
+                                    LockState.LOCKED_APP -> R.string.home_head_locked_app
+                                    LockState.LOCKED_NFC -> R.string.home_head_locked_key
+                                },
+                            ),
                             color = colors.text, style = BrakeType.display,
                         )
                         Text(
-                            if (pausedUntil != null) "Your apps are open until ${StatsFormat.clock(pausedUntil, zone)}, then they lock again." else when (s) {
-                                LockState.UNLOCKED -> "Tap your card, or lock from here."
-                                LockState.LOCKED_APP -> "${snap.activeProfile.name} profile, ${snap.blocked.size} ${apps(snap.blocked.size)} paused${endsAt?.let { ", until ${StatsFormat.clock(it, zone)}" } ?: ""}."
-                                LockState.LOCKED_NFC -> "Only your card can unlock this."
+                            if (pausedUntil != null) stringResource(R.string.home_body_paused, StatsFormat.clock(pausedUntil, zone)) else when (s) {
+                                LockState.UNLOCKED -> stringResource(R.string.home_body_unlocked)
+                                LockState.LOCKED_APP ->
+                                    if (endsAt != null) {
+                                        pluralStringResource(
+                                            R.plurals.home_body_locked_app_until, snap.blocked.size,
+                                            snap.activeProfile.name, snap.blocked.size, StatsFormat.clock(endsAt, zone),
+                                        )
+                                    } else {
+                                        pluralStringResource(R.plurals.home_body_locked_app, snap.blocked.size, snap.activeProfile.name, snap.blocked.size)
+                                    }
+                                LockState.LOCKED_NFC -> stringResource(R.string.home_body_locked_key)
                             },
                             Modifier.widthIn(max = 280.dp), color = colors.muted, style = BrakeType.body,
                         )
@@ -159,15 +175,15 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 12.dp)) {
                     state.blockingError?.takeIf { it.scope == ErrorScope.HOME }?.let { error ->
-                        ErrorBlock(error.title) {
-                            Text(error.body, color = colors.text, style = BrakeType.bodySmall)
+                        ErrorBlock(error.title.asString()) {
+                            Text(error.body.asString(), color = colors.text, style = BrakeType.bodySmall)
                             if (error.retry) {
-                                BrakeButton("Try again", vm::retry, kind = ButtonKind.Secondary, modifier = Modifier.padding(top = 8.dp))
+                                BrakeButton(stringResource(R.string.msg_action_try_again), vm::retry, kind = ButtonKind.Secondary, modifier = Modifier.padding(top = 8.dp))
                             }
                         }
                     }
                     if (snap.failedPackages.isNotEmpty()) {
-                        ErrorBlock("Could not (un)suspend these packages:") {
+                        ErrorBlock(stringResource(R.string.home_failed_packages)) {
                             snap.failedPackages.forEach { Text(it, color = colors.text, style = BrakeType.code) }
                         }
                     }
@@ -194,8 +210,6 @@ private val DurationChoices = listOf(
     "30m" to 30 * 60_000L, "1h" to 3_600_000L, "2h" to 2 * 3_600_000L, "4h" to 4 * 3_600_000L, "8h" to 8 * 3_600_000L,
 )
 
-private fun apps(n: Int) = if (n == 1) "app" else "apps"
-
 /** The wall clock, kept in step with the once-a-second [elapsed] tick that already runs while locked. */
 private fun clockNow(lockedAt: Long?, elapsed: Long?): Long =
     if (lockedAt != null && elapsed != null) lockedAt + elapsed else System.currentTimeMillis()
@@ -221,27 +235,27 @@ private fun UnlockedLow(state: UiState, vm: MainViewModel, onCustomDuration: () 
     val snap = state.snapshot
     val selected = state.selectedProfile
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Profile", color = c.muted, style = BrakeType.label)
-        Text(if (snap.card != null) "Card locks ${snap.defaultProfile.name}" else "Lock from here", color = c.muted, style = BrakeType.label)
+        Text(stringResource(R.string.home_profile), color = c.muted, style = BrakeType.label)
+        Text(if (snap.card != null) stringResource(R.string.home_key_locks, snap.defaultProfile.name) else stringResource(R.string.home_lock_from_here), color = c.muted, style = BrakeType.label)
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         snap.profiles.forEach { p -> BrakeChip(p.name, selected = p.id == selected.id, onClick = { vm.selectProfile(p.id) }) }
     }
     Text(
-        if (selected.apps.isEmpty()) "${selected.name} has no apps yet. Add some in Settings."
-        else "${selected.name} pauses ${selected.apps.size} ${apps(selected.apps.size)}",
+        if (selected.apps.isEmpty()) stringResource(R.string.home_no_apps_yet, selected.name)
+        else pluralStringResource(R.plurals.home_pauses_apps, selected.apps.size, selected.name, selected.apps.size),
         Modifier.padding(horizontal = 4.dp), color = c.muted, style = BrakeType.label,
     )
-    Text("Lock for", Modifier.padding(horizontal = 4.dp), color = c.muted, style = BrakeType.label)
+    Text(stringResource(R.string.home_lock_for), Modifier.padding(horizontal = 4.dp), color = c.muted, style = BrakeType.label)
     val picked = state.selectedDurationMillis
     val custom = picked != null && picked !in DurationChoices.map { it.second }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BrakeChip("Until I unlock", selected = picked == null, onClick = { vm.selectDuration(null) })
+        BrakeChip(stringResource(R.string.home_until_unlock), selected = picked == null, onClick = { vm.selectDuration(null) })
         DurationChoices.forEach { (label, ms) -> BrakeChip(label, selected = picked == ms, onClick = { vm.selectDuration(ms) }) }
-        BrakeChip(if (custom) StatsFormat.compact(picked!!) else "Custom", selected = custom, onClick = onCustomDuration)
+        BrakeChip(if (custom) StatsFormat.compact(picked!!) else stringResource(R.string.home_custom), selected = custom, onClick = onCustomDuration)
     }
     androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
-    BrakeButton(if (picked == null) "Lock now" else "Lock for ${StatsFormat.compact(picked)}", vm::lockFromApp, big = true, block = true, icon = Ph.Lock, enabled = state.busy == Busy.NONE)
+    BrakeButton(if (picked == null) stringResource(R.string.home_lock_now) else stringResource(R.string.home_lock_for_duration, StatsFormat.compact(picked)), vm::lockFromApp, big = true, block = true, icon = Ph.Lock, enabled = state.busy == Busy.NONE)
 }
 
 @Composable
@@ -251,7 +265,7 @@ private fun PausedSummary(state: UiState) {
     val blocked = state.apps.filter { it.packageName in state.snapshot.blocked }
     val total = state.snapshot.blocked.size
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        Text("${profile.name}, $total ${apps(total)} paused", color = c.muted, style = BrakeType.label)
+        Text(pluralStringResource(R.plurals.home_summary_paused, total, profile.name, total), color = c.muted, style = BrakeType.label)
     }
     val shown = if (blocked.size <= 7) blocked else blocked.take(6)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -268,12 +282,12 @@ private fun PauseControl(state: UiState, vm: MainViewModel, nowMs: Long) {
     val c = Brake.colors
     val denial = PauseRules.denial(snap, nowMs, java.time.ZoneId.systemDefault())?.first
     BrakeButton(
-        "Pause 5 min", vm::startPause, kind = ButtonKind.Secondary, block = true, icon = Ph.LockOpen,
+        stringResource(R.string.home_pause), vm::startPause, kind = ButtonKind.Secondary, block = true, icon = Ph.LockOpen,
         enabled = denial == null && state.busy == Busy.NONE,
     )
     val why = when (denial) {
-        Reason.PAUSE_USED_TODAY -> "Already used today. Available again after midnight."
-        Reason.STRICT_MODE -> "Not available in strict mode."
+        Reason.PAUSE_USED_TODAY -> stringResource(R.string.home_pause_used)
+        Reason.STRICT_MODE -> stringResource(R.string.home_pause_strict)
         else -> null
     }
     if (why != null) Text(why, Modifier.fillMaxWidth(), color = c.muted, style = BrakeType.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -294,9 +308,9 @@ private fun LockedAppLow(state: UiState, vm: MainViewModel, nowMs: Long) {
                 PhIcon(Ph.Lock, c.mark, 28.dp)
                 Column {
                     val at = StatsFormat.clock(endsAt, java.time.ZoneId.systemDefault())
-                    Text(if (scheduled) "Scheduled, until $at" else "Unlocks itself at $at", color = c.text, style = BrakeType.subtitle)
+                    Text(stringResource(if (scheduled) R.string.home_scheduled_until else R.string.home_unlocks_itself, at), color = c.text, style = BrakeType.subtitle)
                     Text(
-                        if (hasCard) "Tap your card to end it early. The app can't." else "The app can't end it early.",
+                        stringResource(if (hasCard) R.string.home_end_early_key else R.string.home_end_early_none),
                         color = c.muted, style = BrakeType.bodySmall,
                     )
                 }
@@ -304,9 +318,9 @@ private fun LockedAppLow(state: UiState, vm: MainViewModel, nowMs: Long) {
         }
         return
     }
-    BrakeButton("Unlock", vm::unlockFromApp, kind = ButtonKind.Primary, big = true, block = true, icon = Ph.LockOpen, enabled = state.busy == Busy.NONE)
+    BrakeButton(stringResource(R.string.quick_unlock), vm::unlockFromApp, kind = ButtonKind.Primary, big = true, block = true, icon = Ph.LockOpen, enabled = state.busy == Busy.NONE)
     if (state.snapshot.card != null) {
-        Text("Or tap your card. Either one opens this lock.", Modifier.fillMaxWidth(), color = c.muted, style = BrakeType.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(stringResource(R.string.home_or_tap_key), Modifier.fillMaxWidth(), color = c.muted, style = BrakeType.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -321,8 +335,8 @@ private fun LockedCardLow(state: UiState, vm: MainViewModel, nowMs: Long) {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
             PhIcon(Ph.Key, Marigold, 32.dp)
             Column {
-                Text("Only your card can unlock", color = c.text, style = BrakeType.subtitle)
-                Text("Tap it to the back of the phone. The app can't open this.", color = c.muted, style = BrakeType.bodySmall)
+                Text(stringResource(R.string.home_only_key_title), color = c.text, style = BrakeType.subtitle)
+                Text(stringResource(R.string.home_only_key_body), color = c.muted, style = BrakeType.bodySmall)
             }
         }
     }
@@ -332,18 +346,18 @@ private fun LockedCardLow(state: UiState, vm: MainViewModel, nowMs: Long) {
         exit = fadeOut(tween(120)) + shrinkVertically(tween(BrakeMotion.CROSSFADE, easing = BrakeMotion.EaseOut)),
     ) {
         BrakePanel(color = c.surfaceHigh, verticalArrangement = Arrangement.spacedBy(Space.s)) {
-            Text("Emergency code", color = c.text, style = BrakeType.chip)
+            Text(stringResource(R.string.home_emergency_code), color = c.text, style = BrakeType.chip)
             CodeField(code, { code = it; vm.clearCodeError() }, "XXXX-XXXX-XXXX")
             FieldError(state.codeError)
             BrakeButton(
-                "Unlock with code", { vm.unlockWithCode(code) { accepted -> if (accepted) code = "" } },
+                stringResource(R.string.home_unlock_with_code), { vm.unlockWithCode(code) { accepted -> if (accepted) code = "" } },
                 kind = ButtonKind.Primary, enabled = code.isNotBlank(), block = true,
             )
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         BrakeButton(
-            if (expanded) "Hide emergency code" else "Use an emergency code",
+            stringResource(if (expanded) R.string.home_hide_code else R.string.home_use_code),
             { expanded = !expanded; vm.clearCodeError() }, kind = ButtonKind.Quiet,
         )
     }

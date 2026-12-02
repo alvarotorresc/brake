@@ -1,6 +1,5 @@
 package com.alvarotc.brake.ui.screens
 
-import com.alvarotc.brake.ui.components.BrakePanel
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,19 +24,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.MainViewModel
+import com.alvarotc.brake.R
 import com.alvarotc.brake.UiState
 import com.alvarotc.brake.adb.PairingService
 import com.alvarotc.brake.adb.PairingSession
 import com.alvarotc.brake.adb.PairingState
 import com.alvarotc.brake.core.PairingCode
+import com.alvarotc.brake.i18n.asString
+import com.alvarotc.brake.ui.components.BrakeButton
+import com.alvarotc.brake.ui.components.BrakePanel
 import com.alvarotc.brake.ui.components.ButtonKind
 import com.alvarotc.brake.ui.components.CodeField
 import com.alvarotc.brake.ui.components.ErrorBlock
 import com.alvarotc.brake.ui.components.PillKind
 import com.alvarotc.brake.ui.components.RowShape
-import com.alvarotc.brake.ui.components.BrakeButton
 import com.alvarotc.brake.ui.components.StatusPill
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
@@ -66,81 +69,80 @@ fun ConnectScreen(state: UiState, vm: MainViewModel, onClose: () -> Unit, modifi
         pairing is PairingState.Pairing || pairing is PairingState.Verifying
 
     Column(modifier.fillMaxSize()) {
-        AppBar("Connect Brake", page = true)
+        AppBar(stringResource(R.string.settings_connect_brake), page = true)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                "Brake runs its own Wireless debugging connection. Pair once; after a reboot it reconnects by itself on Wi-Fi.",
+                stringResource(R.string.connect_intro),
                 color = c.muted, style = BrakeType.body,
             )
             Text(
-                "1. Turn on Developer options > Wireless debugging.\n" +
-                    "2. Tap \"Pair device with pairing code\".\n" +
-                    "3. Tap Start below, then pull down the notification and type the 6-digit code there. " +
-                    "The dialog closes if you leave it, so keep it open until the notification says it is waiting.",
+                stringResource(R.string.connect_steps),
                 color = c.text, style = BrakeType.body,
             )
 
             if (!state.adb.secureSettings) {
                 Text(
-                    "Recommended: grant WRITE_SECURE_SETTINGS once from a computer. Brake then switches Wireless debugging on " +
-                        "by itself and keeps its authorization from expiring. It survives reboots and reinstalls, not an uninstall.",
+                    stringResource(R.string.connect_secure_hint),
                     color = c.muted, style = BrakeType.bodySmall,
                 )
                 SelectionContainer {
                     BrakePanel { Text(GRANT_COMMAND, color = c.text, style = BrakeType.code) }
                 }
             } else {
-                StatusPill(PillKind.Ok, "WRITE_SECURE_SETTINGS granted")
+                StatusPill(PillKind.Ok, stringResource(R.string.connect_secure_granted))
             }
 
             if (!notifGranted) {
-                ErrorBlock("Notifications are off") {
+                ErrorBlock(stringResource(R.string.connect_notif_off_title)) {
                     Text(
-                        "The pairing code is typed in a notification, so Brake needs permission to show one.",
+                        stringResource(R.string.connect_notif_off_body),
                         color = c.text, style = BrakeType.bodySmall,
                     )
                 }
                 BrakeButton(
-                    "Allow notifications", { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                    stringResource(R.string.connect_allow_notif), { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
                     kind = ButtonKind.Secondary, block = true,
                 )
             }
 
             when (val p = pairing) {
                 PairingState.Idle -> Unit
-                PairingState.Searching -> Status(PillKind.Working, "Looking for the pairing dialog", "Open \"Pair device with pairing code\" now.")
+                PairingState.Searching -> Status(PillKind.Working, stringResource(R.string.pair_notif_searching_title), stringResource(R.string.connect_open_dialog))
                 is PairingState.WaitingForCode -> {
-                    Status(PillKind.Working, "Waiting for the code", p.error ?: "Type it in the notification, or here if you use split screen.")
-                    CodeField(code, { code = it.filter { ch -> ch.isDigit() }.take(6) }, "6-digit code", mono = true)
+                    Status(
+                        PillKind.Working, stringResource(R.string.connect_waiting_title),
+                        p.error?.asString() ?: stringResource(R.string.connect_waiting_body),
+                    )
+                    CodeField(code, { code = it.filter { ch -> ch.isDigit() }.take(6) }, stringResource(R.string.connect_code_hint), mono = true)
                     BrakeButton(
-                        "Pair", { PairingService.submitCode(context, code); code = "" },
+                        stringResource(R.string.connect_pair), { PairingService.submitCode(context, code); code = "" },
                         enabled = PairingCode.parse(code) != null, block = true,
                     )
                 }
-                PairingState.Pairing -> Status(PillKind.Working, "Pairing", "One moment.")
-                PairingState.Verifying -> Status(PillKind.Working, "Checking the connection", "Connecting and running a test command.")
-                PairingState.Success -> Status(PillKind.Ok, "Connected", "Brake now uses its own connection.")
-                is PairingState.Failed -> ErrorBlock("Could not connect") {
-                    Text(p.message, color = c.text, style = BrakeType.bodySmall)
+                PairingState.Pairing -> Status(PillKind.Working, stringResource(R.string.pair_notif_pairing), stringResource(R.string.pair_notif_one_moment))
+                PairingState.Verifying -> Status(PillKind.Working, stringResource(R.string.pair_notif_verifying), stringResource(R.string.connect_verifying_body))
+                PairingState.Success -> Status(PillKind.Ok, stringResource(R.string.settings_connected), stringResource(R.string.connect_success_body))
+                is PairingState.Failed -> ErrorBlock(stringResource(R.string.msg_connection_failed_title)) {
+                    Text(p.message.asString(), color = c.text, style = BrakeType.bodySmall)
                 }
             }
 
             when {
-                busy -> BrakeButton("Cancel", { PairingService.stop(context) }, kind = ButtonKind.Secondary, block = true)
-                pairing == PairingState.Success -> BrakeButton("Done", onClose, block = true)
+                busy -> BrakeButton(stringResource(R.string.pair_cancel), { PairingService.stop(context) }, kind = ButtonKind.Secondary, block = true)
+                pairing == PairingState.Success -> BrakeButton(stringResource(R.string.tut_done), onClose, block = true)
                 else -> {
                     BrakeButton(
-                        if (pairing is PairingState.Failed) "Try again" else "Start",
+                        stringResource(if (pairing is PairingState.Failed) R.string.msg_action_try_again else R.string.connect_start),
                         { PairingService.start(context) }, enabled = notifGranted, block = true,
                     )
-                    BrakeButton("Close", onClose, kind = ButtonKind.Secondary, block = true)
+                    BrakeButton(stringResource(R.string.connect_close), onClose, kind = ButtonKind.Secondary, block = true)
                 }
             }
             Text(
-                "Wireless debugging must be allowed on this Wi-Fi network (Android asks the first time you turn it on there).",
+                stringResource(R.string.connect_footer),
                 color = c.muted, style = BrakeType.bodySmall,
             )
         }

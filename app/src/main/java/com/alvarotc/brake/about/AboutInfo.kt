@@ -1,5 +1,9 @@
 package com.alvarotc.brake.about
 
+import com.alvarotc.brake.R
+import com.alvarotc.brake.core.UiText
+import com.alvarotc.brake.core.uiText
+
 /** One open-source component and where its licence text lives (a file in assets/licenses). */
 data class LicenseEntry(val name: String, val license: String, val file: String)
 
@@ -26,15 +30,15 @@ object AboutLinks {
 
 object AppVersion {
     /** "0.1.0 (build 1)": the line the About screen shows and copies. */
-    fun format(versionName: String, versionCode: Int): String = "$versionName (build $versionCode)"
+    fun format(versionName: String, versionCode: Int): UiText = uiText(R.string.about_version_format, versionName, versionCode)
 }
 
 /** What changed in this version, one line each. Edit when the version number changes. */
 object WhatsNew {
-    val items: List<String> = listOf(
-        "New look: warm paper, cobalt and Phosphor icons.",
-        "Tap the ? next to anything unclear for a short explanation, or open Help in Settings.",
-        "Sounds and haptics for lock, unlock and pairing, each with its own switch.",
-        "Messages float at the bottom and leave on their own.",
+    val items: List<Int> = listOf(
+        R.string.about_new_1,
+        R.string.about_new_2,
+        R.string.about_new_3,
+        R.string.about_new_4,
     )
 }

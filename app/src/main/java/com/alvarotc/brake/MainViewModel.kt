@@ -14,6 +14,7 @@ import com.alvarotc.brake.core.Messages
 import com.alvarotc.brake.core.Notice
 import com.alvarotc.brake.core.ProfileRules
 import com.alvarotc.brake.core.UiMessage
+import com.alvarotc.brake.core.UiText
 import com.alvarotc.brake.core.EnforcerUnavailableException
 import com.alvarotc.brake.core.FeedbackEvent
 import com.alvarotc.brake.core.FeedbackEvents
@@ -69,9 +70,9 @@ data class UiState(
     /** A problem that asks for a decision. Drawn inline in its screen until resolved; never a floating message. */
     val blockingError: BlockingError? = null,
     /** Settings, Protection: what to do next after the device owner was removed. Gone when Settings is left. */
-    val protectionNote: String? = null,
+    val protectionNote: UiText? = null,
     /** Error under the emergency code field. */
-    val codeError: String? = null,
+    val codeError: UiText? = null,
     val loaded: Boolean = false,
     val mode: Mode = Mode.SHIZUKU_NOT_INSTALLED,
     val nfcAvailable: Boolean = true,
@@ -664,7 +665,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: EnforcerUnavailableException) {
             // Typed, direction-aware text from the connection layer; the lock state was not touched.
             retryAction = retry
-            emit(Messages.unavailable(e.message ?: "Not available.", canRetry = retry != null, onHome = onHome))
+            emit(Messages.unavailable(e.text, canRetry = retry != null, onHome = onHome))
             refreshAdb()
         } catch (e: Exception) {
             retryAction = retry

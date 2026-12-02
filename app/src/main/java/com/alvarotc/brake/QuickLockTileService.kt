@@ -1,5 +1,6 @@
 package com.alvarotc.brake
 
+import com.alvarotc.brake.i18n.asString
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -39,7 +40,7 @@ class QuickLockTileService : TileService() {
         val tile = qsTile ?: return
         val model = QuickLock.tile(QuickSurfaces.lastState, QuickSurfaces.lastEndsAt, System.currentTimeMillis())
         tile.label = getString(R.string.app_name)
-        tile.subtitle = if (QuickSurfaces.busy) getString(R.string.quick_tile_working) else model.subtitle
+        tile.subtitle = if (QuickSurfaces.busy) getString(R.string.quick_tile_working) else model.subtitle.asString(this)
         tile.state = when {
             QuickSurfaces.busy -> Tile.STATE_UNAVAILABLE
             model.active -> Tile.STATE_ACTIVE

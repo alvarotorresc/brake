@@ -7,7 +7,9 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.RemoteException
 import com.alvarotc.brake.core.Enforcer
+import com.alvarotc.brake.R
 import com.alvarotc.brake.core.EnforcerUnavailableException
+import com.alvarotc.brake.core.uiText
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -80,12 +82,12 @@ class ShizukuEnforcer(private val context: Context) : Enforcer {
         try {
             Shizuku.bindUserService(args, connection)
         } catch (e: Exception) {
-            throw EnforcerUnavailableException("Cannot reach Shizuku: ${e.message}")
+            throw EnforcerUnavailableException(uiText(R.string.shizuku_cannot_reach, e.message.orEmpty()))
         }
         if (!l.await(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)) {
-            throw EnforcerUnavailableException("Shizuku service did not start in time.")
+            throw EnforcerUnavailableException(uiText(R.string.shizuku_start_timeout))
         }
-        return service ?: throw EnforcerUnavailableException("Shizuku service disconnected.")
+        return service ?: throw EnforcerUnavailableException(uiText(R.string.shizuku_disconnected))
     }
 
     override fun setLocked(locked: Boolean, packages: Set<String>): List<String> {
@@ -97,7 +99,7 @@ class ShizukuEnforcer(private val context: Context) : Enforcer {
             failed.sorted()
         } catch (e: RemoteException) {
             service = null
-            throw EnforcerUnavailableException("Shizuku connection lost: ${e.message}")
+            throw EnforcerUnavailableException(uiText(R.string.shizuku_connection_lost, e.message.orEmpty()))
         }
     }
 

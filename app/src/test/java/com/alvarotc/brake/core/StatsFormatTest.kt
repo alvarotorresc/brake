@@ -1,12 +1,17 @@
 package com.alvarotc.brake.core
 
+import com.alvarotc.brake.i18n.en
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 
 class StatsFormatTest {
+    @Before fun english() = Locale.setDefault(Locale.ENGLISH)
+
     private val utc = ZoneId.of("UTC")
     private val m = 60_000L
 
@@ -20,24 +25,24 @@ class StatsFormatTest {
     }
 
     @Test fun streaks() {
-        assertEquals("0 days", StatsFormat.streak(0))
-        assertEquals("1 day", StatsFormat.streak(1))
-        assertEquals("3 days", StatsFormat.streak(3))
+        assertEquals("0 days", StatsFormat.streak(0).en())
+        assertEquals("1 day", StatsFormat.streak(1).en())
+        assertEquals("3 days", StatsFormat.streak(3).en())
     }
 
     @Test fun dayLabels() {
         val today = LocalDate.parse("2026-12-02")
-        assertEquals("Today", StatsFormat.dayLabel(today, today))
-        assertEquals("Yesterday", StatsFormat.dayLabel(today.minusDays(1), today))
-        assertEquals("Mon 30 Nov", StatsFormat.dayLabel(LocalDate.parse("2026-11-30"), today))
-        assertEquals("Tue 1 Dec", StatsFormat.dayLabel(LocalDate.parse("2026-12-01").minusDays(0), today.plusDays(5)))
+        assertEquals("Today", StatsFormat.dayLabel(today, today).en())
+        assertEquals("Yesterday", StatsFormat.dayLabel(today.minusDays(1), today).en())
+        assertEquals("Mon 30 Nov", StatsFormat.dayLabel(LocalDate.parse("2026-11-30"), today).en())
+        assertEquals("Tue 1 Dec", StatsFormat.dayLabel(LocalDate.parse("2026-12-01").minusDays(0), today.plusDays(5)).en())
     }
 
     @Test fun timeRange() {
         val s = LocalDateTime.parse("2026-12-01T22:10").atZone(utc).toInstant().toEpochMilli()
         val e = LocalDateTime.parse("2026-12-02T07:45").atZone(utc).toInstant().toEpochMilli()
-        assertEquals("22:10–07:45", StatsFormat.timeRange(s, e, utc))
-        assertEquals("22:10–now", StatsFormat.timeRange(s, null, utc))
+        assertEquals("22:10–07:45", StatsFormat.timeRange(s, e, utc).en())
+        assertEquals("22:10–now", StatsFormat.timeRange(s, null, utc).en())
     }
 
     @Test fun remainingRoundsUp() {

@@ -1,5 +1,7 @@
 package com.alvarotc.brake.core
 
+import com.alvarotc.brake.R
+
 enum class Mode(val ready: Boolean) {
     DEVICE_OWNER(true),
     OWN_ADB(true),
@@ -9,7 +11,11 @@ enum class Mode(val ready: Boolean) {
     SHIZUKU_NOT_INSTALLED(false),
 }
 
-open class EnforcerUnavailableException(message: String) : IllegalStateException(message)
+open class EnforcerUnavailableException(val text: UiText) : IllegalStateException() {
+    constructor(message: String) : this(UiText.Raw(message))
+
+    override val message: String get() = (text as? UiText.Raw)?.value ?: "unavailable"
+}
 
 /** Pure enforcer selection: device owner, then own ADB (paired), else Shizuku if installed, running and granted. */
 fun selectMode(
@@ -40,9 +46,9 @@ class ModeEnforcer(
         Mode.SHIZUKU -> shizuku
         else -> throw EnforcerUnavailableException(
             when (m) {
-                Mode.SHIZUKU_NOT_RUNNING -> "Shizuku is not running. Start it and try again."
-                Mode.SHIZUKU_NEEDS_PERMISSION -> "Shizuku permission not granted."
-                else -> "No enforcement available (not device owner, Shizuku missing)."
+                Mode.SHIZUKU_NOT_RUNNING -> uiText(R.string.mode_shizuku_not_running)
+                Mode.SHIZUKU_NEEDS_PERMISSION -> uiText(R.string.mode_shizuku_no_permission)
+                else -> uiText(R.string.mode_none_available)
             },
         )
     }

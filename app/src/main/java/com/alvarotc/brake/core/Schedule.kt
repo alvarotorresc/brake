@@ -1,5 +1,6 @@
 package com.alvarotc.brake.core
 
+import com.alvarotc.brake.R
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
@@ -69,17 +70,20 @@ object ScheduleFormat {
     private val weekdays = (1..5).map { DayOfWeek.of(it) }.toSet()
     private val weekend = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 
-    fun days(days: Set<DayOfWeek>): String = when (days) {
-        DayOfWeek.entries.toSet() -> "Every day"
-        weekdays -> "Weekdays"
-        weekend -> "Weekends"
-        else -> days.sorted().joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
+    fun dayShort(day: DayOfWeek): String =
+        day.getDisplayName(TextStyle.SHORT, Locale.getDefault()).replaceFirstChar { it.uppercase() }
+
+    fun days(days: Set<DayOfWeek>): UiText = when (days) {
+        DayOfWeek.entries.toSet() -> uiText(R.string.fmt_every_day)
+        weekdays -> uiText(R.string.fmt_weekdays)
+        weekend -> uiText(R.string.fmt_weekends)
+        else -> uiRaw(days.sorted().joinToString(", ") { dayShort(it) })
     }
 
     fun time(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
 
     /** `Weekdays, 22:00–07:00`. */
-    fun summary(s: Schedule): String = "${days(s.days)}, ${time(s.startMinute)}–${time(s.endMinute)}"
+    fun summary(s: Schedule): UiText = uiText(R.string.fmt_schedule_summary, days(s.days), time(s.startMinute), time(s.endMinute))
 }
 
 /** What the alarm has to wake the app for. */

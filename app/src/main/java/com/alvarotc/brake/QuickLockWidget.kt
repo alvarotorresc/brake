@@ -1,5 +1,6 @@
 package com.alvarotc.brake
 
+import com.alvarotc.brake.i18n.asString
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -82,7 +83,7 @@ object QuickWidgetView {
         text(R.id.quick_hint, mutedLight, mutedDark)
         views.setColorInt(R.id.quick_timer, "setTextColor", if (model.locked) white else ink, if (model.locked) white else chalk)
 
-        views.setTextViewText(R.id.quick_title, model.title)
+        views.setTextViewText(R.id.quick_title, model.title.asString(context))
         views.setTextViewText(R.id.quick_profile, model.profile)
 
         val start = model.timerStartMillis
@@ -95,7 +96,7 @@ object QuickWidgetView {
             views.setViewVisibility(R.id.quick_timer, View.GONE)
         }
 
-        views.setTextViewText(R.id.quick_hint, model.hint.orEmpty())
+        views.setTextViewText(R.id.quick_hint, model.hint?.asString(context).orEmpty())
         views.setViewVisibility(R.id.quick_hint, if (model.hint != null) View.VISIBLE else View.GONE)
 
         val button = model.button
@@ -103,7 +104,7 @@ object QuickWidgetView {
             views.setViewVisibility(R.id.quick_button, View.GONE)
         } else {
             views.setViewVisibility(R.id.quick_button, View.VISIBLE)
-            views.setTextViewText(R.id.quick_button, model.buttonLabel.orEmpty())
+            views.setTextViewText(R.id.quick_button, model.buttonLabel?.asString(context).orEmpty())
             views.setInt(R.id.quick_button, "setBackgroundResource", if (button == QuickAction.LOCK) R.drawable.quick_btn_lock else R.drawable.quick_btn_unlock)
             views.setTextColor(R.id.quick_button, if (button == QuickAction.LOCK) white else ink)
             val intent = Intent(context, QuickLockReceiver::class.java)

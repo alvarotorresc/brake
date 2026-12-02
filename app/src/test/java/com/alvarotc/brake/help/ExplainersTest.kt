@@ -1,5 +1,6 @@
 package com.alvarotc.brake.help
 
+import com.alvarotc.brake.i18n.stringEn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,8 +11,8 @@ class ExplainersTest {
 
     @Test fun everyConceptHasTitleBodyAndDiagram() {
         for ((concept, e) in all) {
-            assertTrue("$concept title", e.title.isNotBlank())
-            assertTrue("$concept body", e.body.length > 40)
+            assertTrue("$concept title", stringEn(e.title).isNotBlank())
+            assertTrue("$concept body", stringEn(e.body).length > 40)
             assertTrue("$concept diagram", e.diagram.elements.isNotEmpty())
             assertTrue("$concept has a label", e.diagram.elements.any { it is Label })
         }
@@ -20,7 +21,7 @@ class ExplainersTest {
 
     @Test fun finalVocabularyAndNoPlaceholderOrDashes() {
         for ((concept, e) in all) {
-            val text = listOfNotNull(e.title, e.body, e.helper) + e.diagram.elements.filterIsInstance<Label>().map { it.text }
+            val text = listOfNotNull(e.title, e.body, e.helper).map { stringEn(it) } + e.diagram.elements.filterIsInstance<Label>().map { stringEn(it.text) }
             text.forEach {
                 assertFalse("$concept says card: $it", Regex("\\bcards?\\b", RegexOption.IGNORE_CASE).containsMatchIn(it))
                 assertFalse("$concept placeholder: $it", it.contains("AppName") || it.contains("Trabajo"))
@@ -76,17 +77,17 @@ class ExplainersTest {
 
     @Test fun riskySwitchesHaveAHelperLine() {
         listOf(Concept.STRICT, Concept.PAUSE, Concept.DND, Concept.HARDEN, Concept.WEBSITES).forEach {
-            assertTrue("$it helper", !Explainers.of(it).helper.isNullOrBlank())
+            assertTrue("$it helper", Explainers.of(it).helper?.let { h -> stringEn(h).isNotBlank() } == true)
         }
     }
 
     @Test fun privacyTextDoesNotOverclaim() {
-        val body = Explainers.of(Concept.PRIVACY).body
+        val body = stringEn(Explainers.of(Concept.PRIVACY).body)
         assertTrue(body.contains("no servers"))
         assertFalse(body.contains("Everything stays"))
     }
 
     @Test fun spokenDiagramIsTheLabelsInOrder() {
-        assertEquals("Codes. Pause. Key works. Strict mode: only the key works", Explainers.of(Concept.STRICT).diagram.spoken)
+        assertEquals("Codes. Pause. Key works. Strict mode: only the key works", Explainers.of(Concept.STRICT).diagram.labels.joinToString(". ") { stringEn(it) })
     }
 }

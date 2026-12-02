@@ -1,5 +1,6 @@
 package com.alvarotc.brake
 
+import com.alvarotc.brake.i18n.asString
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -69,8 +70,8 @@ class SystemEffects(context: Context) {
         }
         if (!notificationsAllowed()) return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Lock status", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Shown while a lock is on"
+            NotificationChannel(CHANNEL_ID, context.getString(R.string.notice_channel_name), NotificationManager.IMPORTANCE_LOW).apply {
+                description = context.getString(R.string.notice_channel_desc)
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
@@ -88,7 +89,7 @@ class SystemEffects(context: Context) {
         val builder = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(notice.title)
-            .setContentText(notice.text)
+            .setContentText(notice.text.asString(context))
             .setCategory(Notification.CATEGORY_STATUS)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

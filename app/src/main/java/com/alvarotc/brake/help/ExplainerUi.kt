@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -81,12 +82,13 @@ private fun Glyph.res(): Int = when (this) {
 @Composable
 fun InfoButton(concept: Concept, modifier: Modifier = Modifier, height: Dp = 48.dp) {
     val explain = LocalExplainer.current
-    val title = Explainers.of(concept).title
+    val title = stringResource(Explainers.of(concept).title)
+    val about = stringResource(R.string.help_about, title)
     Box(
         modifier
             .size(width = 48.dp, height = height)
             .brakeClickable({ explain(concept) }, shape = CircleShape, pressScale = 0.9f)
-            .semantics { contentDescription = "About $title" },
+            .semantics { contentDescription = about },
         contentAlignment = Alignment.Center,
     ) {
         PhIcon(Ph.Question, Brake.colors.muted, 24.dp)
@@ -100,9 +102,10 @@ fun InfoButton(concept: Concept, modifier: Modifier = Modifier, height: Dp = 48.
 @Composable
 fun DiagramView(diagram: Diagram, modifier: Modifier = Modifier, radius: Dp = 20.dp) {
     val c = Brake.colors
+    val spoken = diagram.labels.map { stringResource(it) }.joinToString(". ")
     BoxWithConstraints(
         modifier.fillMaxWidth().height(DiagramCanvas.HEIGHT.dp).clip(RoundedCornerShape(radius)).background(c.surfaceHigh)
-            .semantics { contentDescription = diagram.spoken },
+            .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
         val scale = minOf(1f, maxWidth.value / DiagramCanvas.WIDTH)
@@ -117,7 +120,7 @@ fun DiagramView(diagram: Diagram, modifier: Modifier = Modifier, radius: Dp = 20
                     is Plus -> PhIcon(R.drawable.ph_plus, c.muted, 20.dp, Modifier.offset(el.x.dp, el.y.dp))
                     is Label -> Box(Modifier.offset((el.x - 130).dp, (el.y - 12).dp).requiredWidth(260.dp), contentAlignment = Alignment.TopCenter) {
                         Text(
-                            el.text, color = if (el.secondary) c.muted else c.text, style = BrakeType.label,
+                            stringResource(el.text), color = if (el.secondary) c.muted else c.text, style = BrakeType.label,
                             textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
                         )
                     }
@@ -167,10 +170,10 @@ fun ColumnScope.ExplainerSheetContent(concept: Concept, onGotIt: () -> Unit, onO
     val e = Explainers.of(concept)
     val c = Brake.colors
     DiagramView(e.diagram, Modifier.padding(top = Space.xs, bottom = Space.l))
-    Text(e.title, color = c.text, style = BrakeType.title)
-    Text(e.body, Modifier.padding(top = Space.xs, bottom = Space.screen), color = c.muted, style = BrakeType.body)
+    Text(stringResource(e.title), color = c.text, style = BrakeType.title)
+    Text(stringResource(e.body), Modifier.padding(top = Space.xs, bottom = Space.screen), color = c.muted, style = BrakeType.body)
     Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        BrakeButton("Got it", onGotIt, block = true)
-        BrakeButton("Open Help", onOpenHelp, kind = ButtonKind.Quiet, block = true, modifier = Modifier.fillMaxWidth())
+        BrakeButton(stringResource(R.string.help_got_it), onGotIt, block = true)
+        BrakeButton(stringResource(R.string.help_open), onOpenHelp, kind = ButtonKind.Quiet, block = true, modifier = Modifier.fillMaxWidth())
     }
 }

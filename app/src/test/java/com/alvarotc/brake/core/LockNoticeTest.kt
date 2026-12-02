@@ -1,9 +1,10 @@
 package com.alvarotc.brake.core
 
+import com.alvarotc.brake.i18n.en
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.ZoneOffset
 
 class LockNoticeTest {
     private val work = Profile("w", "Work", setOf("a"))
@@ -17,11 +18,13 @@ class LockNoticeTest {
     }
 
     @Test fun cardLock() {
-        assertEquals(LockNotice("Work", "Locked with the card", 5L), LockNotice.of(snap(LockState.LOCKED_NFC)))
+        val n = LockNotice.of(snap(LockState.LOCKED_NFC))!!
+        assertEquals(Triple("Work", "Locked with the key", 5L), Triple(n.title, n.text.en(), n.sinceMillis))
     }
 
     @Test fun appLock() {
-        assertEquals(LockNotice("Work", "Locked from the app", 5L), LockNotice.of(snap(LockState.LOCKED_APP)))
+        val n = LockNotice.of(snap(LockState.LOCKED_APP))!!
+        assertEquals(Triple("Work", "Locked from the app", 5L), Triple(n.title, n.text.en(), n.sinceMillis))
     }
 
     @Test fun legacyLockHasNoStartTime() {
@@ -31,14 +34,12 @@ class LockNoticeTest {
     @Test fun timedLockShowsEndTime() {
         val now = 1_704_146_400_000L // 2024-01-01 22:00 UTC
         val s = snap(LockState.LOCKED_APP).copy(lockEndsAtMillis = now + 100 * 60_000L)
-        assertEquals(
-            LockNotice("Work", "Locked until 23:40", 5L),
-            LockNotice.of(s, now, ZoneOffset.UTC),
-        )
+        val n = LockNotice.of(s, now, ZoneOffset.UTC)!!
+        assertEquals(Triple("Work", "Locked until 23:40", 5L), Triple(n.title, n.text.en(), n.sinceMillis))
     }
 
     @Test fun cardLockIgnoresEndTime() {
         val s = snap(LockState.LOCKED_NFC).copy(lockEndsAtMillis = 99L)
-        assertEquals("Locked with the card", LockNotice.of(s, 0L, ZoneOffset.UTC)?.text)
+        assertEquals("Locked with the key", LockNotice.of(s, 0L, ZoneOffset.UTC)?.text?.en())
     }
 }

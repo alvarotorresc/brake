@@ -1,5 +1,7 @@
 package com.alvarotc.brake.help
 
+import androidx.annotation.StringRes
+
 /** The ideas a person cannot guess alone. One explainer sheet and one Help topic each (Privacy is reached from About). */
 enum class Concept { LOCK_TYPES, STRICT, PAUSE, ALWAYS, SECTIONS, WEBSITES, PROFILES, CODES, REPLACE, CONNECTION, A11Y, DND, HARDEN, PRIVACY }
 
@@ -35,15 +37,15 @@ data class Arrow(val x: Int, val y: Int) : DiagramElement
 data class Plus(val x: Int, val y: Int) : DiagramElement
 
 /** Text centred on [x], with its baseline at [y]. */
-data class Label(val x: Int, val y: Int, val text: String, val secondary: Boolean = false) : DiagramElement
+data class Label(val x: Int, val y: Int, @StringRes val text: Int, val secondary: Boolean = false) : DiagramElement
 
 data class Diagram(val elements: List<DiagramElement>) {
     constructor(vararg elements: DiagramElement) : this(elements.toList())
 
-    /** What a screen reader says: the labels, in order. The drawing itself is decoration. */
-    val spoken: String get() = elements.filterIsInstance<Label>().joinToString(". ") { it.text }
+    /** What a screen reader says is the labels, in order; the drawing itself is decoration. */
+    val labels: List<Int> get() = elements.filterIsInstance<Label>().map { it.text }
 }
 
-data class Explainer(val title: String, val body: String, val helper: String?, val diagram: Diagram)
+data class Explainer(@StringRes val title: Int, @StringRes val body: Int, @StringRes val helper: Int?, val diagram: Diagram)
 
-data class HelpGroup(val title: String, val concepts: List<Concept>)
+data class HelpGroup(@StringRes val title: Int, val concepts: List<Concept>)

@@ -15,16 +15,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.R
 import com.alvarotc.brake.core.EmptyState
+import com.alvarotc.brake.core.UiText
+import com.alvarotc.brake.i18n.asString
+import com.alvarotc.brake.ui.components.BrakeButton
 import com.alvarotc.brake.ui.components.CodeField
 import com.alvarotc.brake.ui.components.IdleMotion
 import com.alvarotc.brake.ui.components.IllustrationView
 import com.alvarotc.brake.ui.components.RowShape
-import com.alvarotc.brake.ui.components.BrakeButton
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
 
@@ -32,9 +37,9 @@ import com.alvarotc.brake.ui.theme.BrakeType
 @Composable
 fun ColumnScope.EmergencyCodesSheetContent(codes: List<String>, onDone: () -> Unit) {
     val c = Brake.colors
-    Text("Emergency codes", color = c.text, style = BrakeType.title)
+    Text(stringResource(R.string.sheet_codes_title), color = c.text, style = BrakeType.title)
     Text(
-        "Write them down on paper now. They are shown only once and each works once.",
+        stringResource(R.string.sheet_codes_body),
         Modifier.padding(top = 4.dp), color = c.muted, style = BrakeType.body,
     )
     SelectionContainer {
@@ -45,32 +50,32 @@ fun ColumnScope.EmergencyCodesSheetContent(codes: List<String>, onDone: () -> Un
             codes.forEach { Text(it, color = c.danger, style = BrakeType.codeLarge) }
         }
     }
-    BrakeButton("I wrote them down", onDone, block = true)
+    BrakeButton(stringResource(R.string.sheet_codes_done), onDone, block = true)
 }
 
 /** Settings entry for the same code field the locked screen has inline. Also used when a card is lost. */
 @Composable
-fun ColumnScope.CodeEntrySheetContent(error: String?, onEdit: () -> Unit, onSubmit: (String) -> Unit) {
+fun ColumnScope.CodeEntrySheetContent(error: UiText?, onEdit: () -> Unit, onSubmit: (String) -> Unit) {
     val c = Brake.colors
     var code by rememberSaveable { mutableStateOf("") }
     // Small and still: a sheet with a keyboard open has little room.
     IllustrationView(EmptyState.KEY_LOST.illustration, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp), maxWidth = 140.dp, idle = IdleMotion.FLOAT)
-    Text("Emergency code", color = c.text, style = BrakeType.title)
+    Text(stringResource(R.string.home_emergency_code), color = c.text, style = BrakeType.title)
     Text(
-        "A valid code unlocks the phone, even without the card, and lets you pair a new card. Each code works once.",
+        stringResource(R.string.sheet_code_entry_body),
         Modifier.padding(top = 4.dp), color = c.muted, style = BrakeType.body,
     )
     CodeField(code, { code = it; onEdit() }, "XXXX-XXXX-XXXX", Modifier.padding(top = 18.dp, bottom = if (error == null) 14.dp else 6.dp))
     FieldError(error, Modifier.padding(bottom = 14.dp))
-    BrakeButton("Use code", { onSubmit(code) }, enabled = code.isNotBlank(), block = true)
+    BrakeButton(stringResource(R.string.sheet_use_code), { onSubmit(code) }, enabled = code.isNotBlank(), block = true)
 }
 
 /** Error under a field. Announced when it appears; a field error never floats. */
 @Composable
-fun FieldError(text: String?, modifier: Modifier = Modifier) {
+fun FieldError(text: UiText?, modifier: Modifier = Modifier) {
     if (text == null) return
     Text(
-        text, modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        text.asString(), modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = Brake.colors.danger, style = BrakeType.bodySmall,
     )
 }
@@ -80,18 +85,18 @@ fun FieldError(text: String?, modifier: Modifier = Modifier) {
  * under the field after a first try, and the sheet stays open until the name is good.
  */
 @Composable
-fun ColumnScope.ProfileNameSheetContent(initial: String, problem: (String) -> String?, onSubmit: (String) -> Unit) {
+fun ColumnScope.ProfileNameSheetContent(initial: String, problem: (String) -> UiText?, onSubmit: (String) -> Unit) {
     val c = Brake.colors
     val isNew = initial.isEmpty()
     var name by rememberSaveable(initial) { mutableStateOf(initial) }
     var tried by rememberSaveable(initial) { mutableStateOf(false) }
     val error = if (tried) problem(name) else null
-    Text(if (isNew) "New profile" else "Rename profile", color = c.text, style = BrakeType.title)
-    Text("A short name, like Work or Night. Up to ${com.alvarotc.brake.core.ProfileRules.MAX_NAME} characters.", Modifier.padding(top = 4.dp), color = c.muted, style = BrakeType.body)
-    CodeField(name, { name = it.take(com.alvarotc.brake.core.ProfileRules.MAX_NAME) }, "Profile name", Modifier.padding(top = 18.dp, bottom = if (error == null) 14.dp else 6.dp), mono = false)
+    Text(stringResource(if (isNew) R.string.sheet_new_profile else R.string.sheet_rename_profile), color = c.text, style = BrakeType.title)
+    Text(pluralStringResource(R.plurals.sheet_name_hint, com.alvarotc.brake.core.ProfileRules.MAX_NAME, com.alvarotc.brake.core.ProfileRules.MAX_NAME), Modifier.padding(top = 4.dp), color = c.muted, style = BrakeType.body)
+    CodeField(name, { name = it.take(com.alvarotc.brake.core.ProfileRules.MAX_NAME) }, stringResource(R.string.sheet_profile_name), Modifier.padding(top = 18.dp, bottom = if (error == null) 14.dp else 6.dp), mono = false)
     FieldError(error, Modifier.padding(bottom = 14.dp))
     BrakeButton(
-        if (isNew) "Create profile" else "Save name",
+        stringResource(if (isNew) R.string.sheet_create_profile else R.string.sheet_save_name),
         { if (problem(name) == null) onSubmit(name) else tried = true },
         enabled = name.isNotBlank(), block = true,
     )
@@ -100,9 +105,9 @@ fun ColumnScope.ProfileNameSheetContent(initial: String, problem: (String) -> St
 @Composable
 fun ColumnScope.DeleteProfileSheetContent(name: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
     val c = Brake.colors
-    Text("Delete $name?", color = c.text, style = BrakeType.title)
-    Text("Its app list goes with it. The apps themselves are not touched.", Modifier.padding(top = 4.dp, bottom = 18.dp), color = c.muted, style = BrakeType.body)
-    BrakeButton("Delete profile", onConfirm, kind = com.alvarotc.brake.ui.components.ButtonKind.Danger, block = true)
+    Text(stringResource(R.string.sheet_delete_title, name), color = c.text, style = BrakeType.title)
+    Text(stringResource(R.string.sheet_delete_body), Modifier.padding(top = 4.dp, bottom = 18.dp), color = c.muted, style = BrakeType.body)
+    BrakeButton(stringResource(R.string.sheet_delete_profile), onConfirm, kind = com.alvarotc.brake.ui.components.ButtonKind.Danger, block = true)
     androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 10.dp))
-    BrakeButton("Keep it", onCancel, kind = com.alvarotc.brake.ui.components.ButtonKind.Secondary, block = true)
+    BrakeButton(stringResource(R.string.sheet_keep_it), onCancel, kind = com.alvarotc.brake.ui.components.ButtonKind.Secondary, block = true)
 }

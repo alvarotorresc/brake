@@ -17,7 +17,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.R
 import com.alvarotc.brake.about.LicenseCatalog
 import com.alvarotc.brake.about.LicenseEntry
 import com.alvarotc.brake.ui.components.AccordionRow
@@ -41,16 +43,16 @@ fun LicensesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(onBack = onBack)
     Column(modifier.fillMaxSize()) {
-        BackHeader("Open-source licenses", onBack)
+        BackHeader(stringResource(R.string.about_licenses), onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Brake is built with these projects. Tap one to read its license.", color = c.muted, style = BrakeType.body)
+            Text(stringResource(R.string.licenses_intro), color = c.muted, style = BrakeType.body)
             val list = entries
             when {
                 list == null -> Unit
-                list.isEmpty() -> Text("The license list could not be read.", color = c.danger, style = BrakeType.bodySmall)
+                list.isEmpty() -> Text(stringResource(R.string.licenses_list_error), color = c.danger, style = BrakeType.bodySmall)
                 else -> BrakeGroup {
                     list.forEachIndexed { i, e ->
                         AccordionRow(
@@ -60,7 +62,7 @@ fun LicensesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                             // Read only while open, so the long GPL texts cost nothing until someone asks.
                             val text by produceState<String?>(null, e.file) { value = withContext(Dispatchers.IO) { context.licenseAsset(e.file) } }
                             SelectionContainer {
-                                Text(text ?: "Could not read the license text.", color = c.muted, style = BrakeType.code)
+                                Text(text ?: stringResource(R.string.licenses_text_error), color = c.muted, style = BrakeType.code)
                             }
                         }
                     }

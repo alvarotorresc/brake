@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.R
 import com.alvarotc.brake.core.EmptyState
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
@@ -53,8 +55,8 @@ fun EmptyStateView(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         IllustrationView(state.illustration, maxWidth = illustrationWidth, idle = IdleMotion.FLOAT)
-        Text(state.title, Modifier.padding(top = 8.dp), color = c.text, style = BrakeType.subtitle, textAlign = TextAlign.Center)
-        Text(state.body, Modifier.widthIn(max = 300.dp), color = c.muted, style = BrakeType.body, textAlign = TextAlign.Center)
+        Text(stringResource(state.title), Modifier.padding(top = 8.dp), color = c.text, style = BrakeType.subtitle, textAlign = TextAlign.Center)
+        Text(stringResource(state.body), Modifier.widthIn(max = 300.dp), color = c.muted, style = BrakeType.body, textAlign = TextAlign.Center)
         if (action != null) Column(Modifier.padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, content = action)
     }
 }
@@ -66,12 +68,13 @@ fun EmptyStateView(
 @Composable
 fun GhostAppRows(modifier: Modifier = Modifier, rows: Int = 7) {
     val reduce = Brake.reduceMotion
+    val loading = stringResource(R.string.a11y_loading_apps)
     val pulse = if (reduce) null else rememberInfiniteTransition(label = "ghost").animateFloat(
         0.5f, 1f,
         infiniteRepeatable(tween(1200, easing = BrakeMotion.EaseInOut), RepeatMode.Reverse),
         label = "ghostPulse",
     )
-    Column(modifier.semantics { contentDescription = "Loading apps"; liveRegion = LiveRegionMode.Polite }) {
+    Column(modifier.semantics { contentDescription = loading; liveRegion = LiveRegionMode.Polite }) {
         repeat(rows) { i ->
             Column(Modifier.fillMaxWidth().panelSlice(first = i == 0, last = i == rows - 1)) {
                 if (i > 0) BrakeDivider()
