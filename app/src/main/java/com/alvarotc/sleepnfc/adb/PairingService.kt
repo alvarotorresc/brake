@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import com.alvarotc.sleepnfc.MainActivity
 import com.alvarotc.sleepnfc.R
 import com.alvarotc.sleepnfc.SleepApp
@@ -111,7 +112,9 @@ class PairingService : Service() {
     }
 
     private fun pair(port: Int, code: String) {
-        val paired = runCatching { adb.manager.pair("127.0.0.1", port, code) }.getOrDefault(false)
+        val paired = runCatching { adb.manager.pair("127.0.0.1", port, code) }
+            .onFailure { Log.w(TAG, "Pairing failed", it) } // The exception never carries the code.
+            .getOrDefault(false)
         if (!paired) {
             waiting(port, "Wrong code, or the pairing dialog closed. Try again.")
             return
@@ -199,6 +202,7 @@ class PairingService : Service() {
         private const val FG_ID = 41
         private const val RESULT_ID = 42
         private const val SEARCH_MS = 180_000L
+        private const val TAG = "SleepPairing"
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, PairingService::class.java))
