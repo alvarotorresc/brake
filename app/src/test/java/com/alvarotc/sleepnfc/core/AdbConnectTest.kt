@@ -3,6 +3,7 @@ package com.alvarotc.sleepnfc.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 private class FakeEnv : AdbEnv {
@@ -162,6 +163,36 @@ class PmCommandsTest {
         // libadb's own builder would send shell:"pm suspend ...", which sh runs as one program name.
         assertEquals("shell:pm suspend --user 0 com.a com.b; echo __rc=\$?", AdbShell.destination(cmd))
         assertEquals("shell:id", AdbShell.destination("id"))
+    }
+
+    /** Feeds [chunks] one per read, then ends the way [end] says. */
+    private fun reader(vararg chunks: String, end: () -> Int): (ByteArray) -> Int {
+        val queue = ArrayDeque(chunks.map { it.toByteArray() })
+        return { buf -> queue.removeFirstOrNull()?.also { it.copyInto(buf) }?.size ?: end() }
+    }
+
+    @Test fun readToEndStopsAtEof() {
+        assertEquals("ok __rc=0", AdbShell.readToEnd(reader("ok ", "__rc=0") { -1 }) { true })
+    }
+
+    @Test fun closeWhileWaitingKeepsWhatWasRead() {
+        // libadb throws "Stream closed." when the peer closes during a blocked read: that is the end, not an error.
+        val out = AdbShell.readToEnd(reader("package a new suspended state: true\n", "__rc=0") { throw java.io.IOException("Stream closed.") }) { true }
+        assertEquals(0, ShellResult.parse(out).code)
+    }
+
+    @Test fun ioErrorOnAnOpenStreamIsRethrown() {
+        try {
+            AdbShell.readToEnd(reader("partial") { throw java.io.IOException("broken pipe") }) { false }
+            fail("expected IOException")
+        } catch (e: java.io.IOException) {
+            assertEquals("broken pipe", e.message)
+        }
+    }
+
+    @Test fun truncatedOutputHasNoExitCode() {
+        val out = AdbShell.readToEnd(reader("package a new") { throw java.io.IOException("Stream closed.") }) { true }
+        assertEquals(-1, ShellResult.parse(out).code)
     }
 
     @Test fun enableCommands() {

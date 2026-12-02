@@ -48,7 +48,8 @@ class OwnAdb(context: Context) {
         val verb = command.substringBefore(" --user") // "pm suspend", "id"...: never the package list or secrets
         try {
             manager.openStream(AdbShell.destination(command)).use { stream ->
-                val out = stream.openInputStream().readBytes().toString(Charsets.UTF_8)
+                val input = stream.openInputStream()
+                val out = AdbShell.readToEnd(input::read, stream::isClosed)
                 Log.i(TAG, "exec '$verb' -> ${out.length} chars, tail='${out.takeLast(40).replace('\n', ' ')}'")
                 return out
             }

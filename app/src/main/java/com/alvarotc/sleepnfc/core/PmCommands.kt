@@ -34,6 +34,27 @@ object PmCommands {
  */
 object AdbShell {
     fun destination(command: String): String = "shell:$command"
+
+    /**
+     * Reads a shell stream to its end. libadb reports a normal end as `IOException("Stream closed.")` when the peer's
+     * close arrives while a read is waiting, and as -1 when it arrives first: both are the end of output once the stream
+     * is closed. An IOException on a stream that is still open is a real failure and is rethrown. Completeness is
+     * checked by the caller through the `__rc=` sentinel.
+     */
+    fun readToEnd(read: (ByteArray) -> Int, isClosed: () -> Boolean): String {
+        val out = java.io.ByteArrayOutputStream()
+        val chunk = ByteArray(4096)
+        try {
+            while (true) {
+                val n = read(chunk)
+                if (n < 0) break
+                out.write(chunk, 0, n)
+            }
+        } catch (e: java.io.IOException) {
+            if (!isClosed()) throw e
+        }
+        return out.toString(Charsets.UTF_8.name())
+    }
 }
 
 /** Splits raw shell output into the text and the exit code from the `__rc=` sentinel (missing = -1). */
