@@ -8,8 +8,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +52,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.alvarotc.sleepnfc.core.ChartAxis
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.LockVia
@@ -126,7 +130,7 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
                 StatsFilter.values().forEach { f -> SleepChip(f.label(), selected = f == filter, onClick = { filter = f }, small = true) }
             }
             WeekChart(stats, filter, Modifier.padding(top = 20.dp))
-            Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(top = 20.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatBox("Today", StatsFormat.duration(stats.today.millis(filter)), Modifier.weight(1f))
                 StatBox("This week", StatsFormat.duration(stats.thisWeek.millis(filter)), Modifier.weight(1f))
                 StatBox("Streak", StatsFormat.streak(stats.streak(filter)), Modifier.weight(1f))
@@ -171,11 +175,26 @@ private fun SampleTag(modifier: Modifier = Modifier) {
     }
 }
 
+private const val VALUE_MAX_SP = 20f
+private const val VALUE_MIN_SP = 16f
+
+/**
+ * Largest size from [maxSp] down to [minSp] (0.5sp steps) whose text fits [maxWidthPx]. Stops at [minSp] when even
+ * that is too wide, so the floor is never crossed.
+ */
+internal fun fittingValueSp(maxSp: Float, minSp: Float, maxWidthPx: Float, widthAtSp: (Float) -> Float): Float {
+    var sp = maxSp
+    while (sp > minSp && widthAtSp(sp) > maxWidthPx) sp = (sp - 0.5f).coerceAtLeast(minSp)
+    return sp
+}
+
 @Composable
 private fun StatBox(label: String, value: String, modifier: Modifier) {
     val c = Sleep.colors
+    val measurer = rememberTextMeasurer()
+    val valueStyle = SleepType.value.copy(fontSize = VALUE_MAX_SP.sp)
     Column(
-        modifier.drawBehind {
+        modifier.fillMaxHeight().drawBehind {
             val r = 20.dp.toPx()
             drawRoundRect(
                 c.line, cornerRadius = CornerRadius(r), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
@@ -184,7 +203,15 @@ private fun StatBox(label: String, value: String, modifier: Modifier) {
         }.padding(12.dp),
     ) {
         Text(label, color = c.muted, style = SleepType.nav)
-        Text(value, Modifier.padding(top = 2.dp), color = c.text, style = SleepType.value.copy(fontSize = androidx.compose.ui.unit.TextUnit(20f, androidx.compose.ui.unit.TextUnitType.Sp)))
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+            val maxWidthPx = constraints.maxWidth.toFloat()
+            val sp = remember(value, maxWidthPx, measurer) {
+                fittingValueSp(VALUE_MAX_SP, VALUE_MIN_SP, maxWidthPx) { size ->
+                    measurer.measure(value, valueStyle.copy(fontSize = size.sp), maxLines = 1, softWrap = false).size.width.toFloat()
+                }
+            }
+            Text(value, color = c.text, style = valueStyle.copy(fontSize = sp.sp), maxLines = 1, softWrap = false)
+        }
     }
 }
 
