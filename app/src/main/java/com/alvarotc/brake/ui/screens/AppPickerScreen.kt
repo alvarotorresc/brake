@@ -6,7 +6,6 @@ import com.alvarotc.brake.ui.components.panelSlice
 import com.alvarotc.brake.ui.components.BrakeDivider
 import com.alvarotc.brake.ui.components.PhIcon
 import com.alvarotc.brake.ui.components.Ph
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,8 +34,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.MainViewModel
 import com.alvarotc.brake.UiState
+import com.alvarotc.brake.core.EmptyState
 import com.alvarotc.brake.core.ScheduleFormat
 import com.alvarotc.brake.help.Concept
+import com.alvarotc.brake.ui.components.EmptyStateView
+import com.alvarotc.brake.ui.components.GhostAppRows
 import com.alvarotc.brake.core.isLocked
 import com.alvarotc.brake.ui.components.AppTile
 import com.alvarotc.brake.ui.components.PillKind
@@ -79,7 +81,6 @@ fun AppPickerScreen(
     val snap = state.snapshot
     val locked = snap.state.isLocked
     val profile = snap.profile(profileId)
-    BackHandler(onBack = onBack)
     if (profile == null) {
         // Deleted while open.
         onBack()
@@ -113,15 +114,20 @@ fun AppPickerScreen(
                     }
                     Text("One pause a day while this profile is locked, never in strict mode.", color = c.muted, style = BrakeType.bodySmall)
                     if (snap.profiles.size == 1) Text("You need at least one profile.", color = c.muted, style = BrakeType.bodySmall)
-                    Text(
-                        if (count == 0) "Pick the apps that pause when you lock."
-                        else "$count ${if (count == 1) "app" else "apps"} pause when you lock.",
-                        color = c.muted, style = BrakeType.body, modifier = Modifier.padding(top = 6.dp),
-                    )
+                    if (count == 0 && state.apps.isNotEmpty()) {
+                        EmptyStateView(EmptyState.NO_APPS, illustrationWidth = 160.dp)
+                    } else {
+                        Text(
+                            "$count ${if (count == 1) "app" else "apps"} pause when you lock.",
+                            color = c.muted, style = BrakeType.body, modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
                 }
             }
             if (state.apps.isEmpty()) {
-                item { Text("No apps found to block.", color = c.muted, style = BrakeType.body) }
+                // The scan runs after the first frame: ghost rows until it answers, then the honest "none".
+                if (!state.appsLoaded) item { GhostAppRows() }
+                else item { Text("No apps found to block.", color = c.muted, style = BrakeType.body) }
             }
             itemsIndexed(state.apps, key = { _, a -> a.packageName }) { i, app ->
                 val first = i == 0

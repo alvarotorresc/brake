@@ -16,8 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.MainViewModel
 import com.alvarotc.brake.UiState
+import com.alvarotc.brake.core.EmptyState
 import com.alvarotc.brake.core.Mode
 import com.alvarotc.brake.core.isLocked
+import com.alvarotc.brake.ui.components.EmptyStateView
 import com.alvarotc.brake.ui.components.ErrorBlock
 import com.alvarotc.brake.ui.components.PillKind
 import com.alvarotc.brake.ui.components.RowShape
@@ -38,7 +40,7 @@ fun SetupScreen(state: UiState, vm: MainViewModel, onConnect: () -> Unit, modifi
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            StatusPill(PillKind.Off, "Not connected")
+            EmptyStateView(EmptyState.NO_CONNECTION, illustrationWidth = 180.dp)
             if (state.snapshot.state.isLocked) {
                 ErrorBlock("Locked, but not connected.") {
                     Text("Apps stay paused. Connect Brake to unlock.", color = c.text, style = BrakeType.bodySmall)

@@ -1,6 +1,5 @@
 package com.alvarotc.brake.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +16,9 @@ import com.alvarotc.brake.UiState
 import com.alvarotc.brake.core.isLocked
 import com.alvarotc.brake.ui.components.PillKind
 import com.alvarotc.brake.ui.components.SettingRow
+import com.alvarotc.brake.core.EmptyState
 import com.alvarotc.brake.ui.components.BrakeGroup
+import com.alvarotc.brake.ui.components.EmptyStateView
 import com.alvarotc.brake.ui.components.StatusPill
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
@@ -34,7 +35,6 @@ fun ProfilesScreen(
     val c = Brake.colors
     val snap = state.snapshot
     val locked = snap.state.isLocked
-    BackHandler(onBack = onBack)
     Column(modifier.fillMaxSize()) {
         BackHeader("Profiles", onBack)
         Column(
@@ -58,6 +58,8 @@ fun ProfilesScreen(
                 }
             }
             BrakeGroup { SettingRow("New profile", onClick = onNew, enabled = !locked, chevron = true) }
+            // The app always keeps one profile, so "no profiles" is "only Default".
+            if (snap.profiles.size == 1) EmptyStateView(EmptyState.ONLY_DEFAULT, illustrationWidth = 180.dp)
         }
     }
 }

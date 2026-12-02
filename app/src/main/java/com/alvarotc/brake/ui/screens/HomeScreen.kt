@@ -1,15 +1,12 @@
 package com.alvarotc.brake.ui.screens
 
-import com.alvarotc.brake.ui.theme.OnMarigold
 import com.alvarotc.brake.ui.theme.Space
 import com.alvarotc.brake.ui.components.BrakePanel
-import com.alvarotc.brake.ui.components.drawPh
 import com.alvarotc.brake.ui.components.PhIcon
 import com.alvarotc.brake.ui.components.Ph
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -21,6 +18,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
+import com.alvarotc.brake.help.Concept
+import com.alvarotc.brake.help.InfoButton
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,34 +29,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import com.alvarotc.brake.Busy
-import com.alvarotc.brake.ui.components.LocalRingClock
-import com.alvarotc.brake.ui.components.formatElapsed
-import com.alvarotc.brake.ui.components.tapPhase
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.MainViewModel
 import com.alvarotc.brake.UiState
@@ -73,21 +60,15 @@ import com.alvarotc.brake.ui.components.CodeField
 import com.alvarotc.brake.ui.components.CountTile
 import com.alvarotc.brake.core.ErrorScope
 import com.alvarotc.brake.ui.components.ErrorBlock
-import com.alvarotc.brake.ui.components.LockRing
 import com.alvarotc.brake.ui.components.LogoMark
+import com.alvarotc.brake.ui.components.heroLocked
 import com.alvarotc.brake.ui.components.PillKind
-import com.alvarotc.brake.ui.components.RingContent
-import com.alvarotc.brake.ui.components.SettingRow
 import com.alvarotc.brake.ui.components.BrakeButton
-import com.alvarotc.brake.ui.components.BrakeGroup
 import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.StatusPill
-import com.alvarotc.brake.ui.components.lockVisual
-import com.alvarotc.brake.ui.theme.FloodSoft
 import com.alvarotc.brake.ui.theme.Marigold
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
-import com.alvarotc.brake.ui.theme.White
 
 @Composable
 fun AppBar(title: String, modifier: Modifier = Modifier, page: Boolean = false, mark: @Composable (() -> Unit)? = null) {
@@ -111,7 +92,6 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
     val zone = remember { java.time.ZoneId.systemDefault() }
     val nowMs = clockNow(snap.lockedAtMillis, elapsed)
     val pausedUntil = snap.pauseUntilMillis?.takeIf { snap.isPaused(nowMs) }
-    val visual = lockVisual(ls, paused = pausedUntil != null)
     val endsAt = snap.lockEndsAtMillis.takeIf { locked }
     // The countdown reached zero with the app open: end the lock now instead of waiting for the alarm.
     val countdownDone = endsAt != null && elapsed != null && snap.lockedAtMillis!! + elapsed!! >= endsAt
@@ -126,33 +106,36 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LogoMark(visual.ring, 28.dp)
+            LogoMark(heroLocked(ls, paused = pausedUntil != null), 28.dp)
             Text("Brake", color = colors.text, style = BrakeType.brand)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val ringSize = minOf(212.dp, (maxHeight - 520.dp).coerceAtLeast(150.dp))
+            val heroSize = minOf(170.dp, (maxHeight - 500.dp).coerceAtLeast(120.dp))
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).defaultMinSize(minHeight = maxHeight).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 AnimatedContent(ls, transitionSpec = fadeSwap(), label = "head") { s ->
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.Start) {
-                        StatusPill(
-                            when (s) {
-                                LockState.UNLOCKED -> PillKind.Unlocked
-                                LockState.LOCKED_APP -> PillKind.LockedApp
-                                LockState.LOCKED_NFC -> PillKind.LockedCard
-                            },
-                            if (pausedUntil != null) "Paused" else when (s) {
-                                LockState.UNLOCKED -> "Unlocked"
-                                LockState.LOCKED_APP -> when (snap.lockOrigin) {
-                                    LockOrigin.SCHEDULE -> "Scheduled lock"
-                                    LockOrigin.DURATION -> "Timed lock"
-                                    LockOrigin.MANUAL -> "Locked from app"
-                                }
-                                LockState.LOCKED_NFC -> "Locked by card"
-                            },
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StatusPill(
+                                when (s) {
+                                    LockState.UNLOCKED -> PillKind.Unlocked
+                                    LockState.LOCKED_APP -> PillKind.LockedApp
+                                    LockState.LOCKED_NFC -> PillKind.LockedCard
+                                },
+                                if (pausedUntil != null) "Paused" else when (s) {
+                                    LockState.UNLOCKED -> "Unlocked"
+                                    LockState.LOCKED_APP -> when (snap.lockOrigin) {
+                                        LockOrigin.SCHEDULE -> "Scheduled lock"
+                                        LockOrigin.DURATION -> "Timed lock"
+                                        LockOrigin.MANUAL -> "Locked from app"
+                                    }
+                                    LockState.LOCKED_NFC -> "Locked by card"
+                                },
+                            )
+                            if (s != LockState.UNLOCKED) InfoButton(Concept.LOCK_TYPES, Modifier.padding(start = 4.dp).offset(y = (-2).dp), height = 32.dp)
+                        }
                         Text(
                             if (pausedUntil != null) "Back in a moment." else when (s) {
                                 LockState.UNLOCKED -> "Ready when you are."
@@ -172,22 +155,7 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
                     }
                 }
 
-                Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    LockRing(
-                        visual.ring, ringSize,
-                        when (ls) {
-                            LockState.UNLOCKED -> "Unlocked, waiting for a card"
-                            LockState.LOCKED_APP -> "Locked from the app"
-                            LockState.LOCKED_NFC -> "Locked by card, sealed"
-                        },
-                    ) {
-                        RingContent(ls to state.busy) { (s, busy) -> RingCenter(s, busy, state, elapsed, zone, pausedUntil, nowMs) }
-                    }
-                    // The caption sits outside the ring so the card illustration stays wordless.
-                    if (ls == LockState.UNLOCKED && cardHintShown(state)) {
-                        Text("Tap your card to lock", Modifier.padding(top = 14.dp), color = colors.text, style = BrakeType.row)
-                    }
-                }
+                HomeHero(state, vm, elapsed, pausedUntil, nowMs, heroSize, Modifier.padding(vertical = 18.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 12.dp)) {
                     state.blockingError?.takeIf { it.scope == ErrorScope.HOME }?.let { error ->
@@ -203,12 +171,6 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
                             snap.failedPackages.forEach { Text(it, color = colors.text, style = BrakeType.code) }
                         }
                     }
-                    val nfcNote = when {
-                        !state.nfcAvailable -> "This device has no NFC."
-                        !state.nfcEnabled -> "NFC is turned off in system settings."
-                        else -> null
-                    }
-                    if (nfcNote != null) Text(nfcNote, color = colors.danger, style = BrakeType.bodySmall)
                     AnimatedContent(ls, transitionSpec = fadeSwap(), label = "low") { s ->
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             when (s) {
@@ -234,9 +196,6 @@ private val DurationChoices = listOf(
 
 private fun apps(n: Int) = if (n == 1) "app" else "apps"
 
-/** The card illustration needs a paired card and a working NFC chip, otherwise it would promise something that can't happen. */
-private fun cardHintShown(state: UiState) = state.nfcAvailable && state.nfcEnabled && state.snapshot.card != null
-
 /** The wall clock, kept in step with the once-a-second [elapsed] tick that already runs while locked. */
 private fun clockNow(lockedAt: Long?, elapsed: Long?): Long =
     if (lockedAt != null && elapsed != null) lockedAt + elapsed else System.currentTimeMillis()
@@ -255,98 +214,6 @@ private fun rememberElapsed(lockedAt: Long?): androidx.compose.runtime.State<Lon
             }
         }
     }
-
-@Composable
-private fun RingCenter(s: LockState, busy: Busy, state: UiState, elapsed: Long?, zone: java.time.ZoneId, pausedUntil: Long?, nowMs: Long) {
-    val c = Brake.colors
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (busy != Busy.NONE) {
-            Text(if (busy == Busy.LOCKING) "Locking" else "Unlocking", color = c.text, style = BrakeType.ringTitle)
-            Text("one moment", color = c.muted, style = BrakeType.label)
-            return@Column
-        }
-        when (s) {
-            LockState.UNLOCKED -> {
-                if (cardHintShown(state)) {
-                    CardHint()
-                } else {
-                    val (title, sub) = when {
-                        !state.nfcAvailable -> "No NFC" to "on this phone"
-                        !state.nfcEnabled -> "NFC is off" to "turn it on to lock"
-                        else -> "No card yet" to "pair one in Settings"
-                    }
-                    Text(title, color = c.text, style = BrakeType.ringTitle)
-                    Text(sub, color = c.muted, style = BrakeType.label)
-                }
-            }
-            LockState.LOCKED_APP, LockState.LOCKED_NFC -> if (pausedUntil != null) {
-                PhIcon(Ph.LockOpen, c.mark, 24.dp)
-                Text(StatsFormat.remaining(pausedUntil - nowMs), color = White, style = BrakeType.timer)
-                Text("paused, back at ${StatsFormat.clock(pausedUntil, zone)}", color = FloodSoft, style = BrakeType.label)
-            } else {
-                PhIcon(
-                    if (s == LockState.LOCKED_APP) Ph.Phone else Ph.Key,
-                    if (s == LockState.LOCKED_APP) c.mark else Marigold, if (elapsed != null) 24.dp else 32.dp,
-                )
-                val snap = state.snapshot
-                val endsAt = snap.lockEndsAtMillis
-                val lockedAt = snap.lockedAtMillis
-                if (endsAt != null && elapsed != null && lockedAt != null) {
-                    // A timed lock shows what is left, not what has passed.
-                    val left = endsAt - (lockedAt + elapsed)
-                    if (left > 0) {
-                        Text(StatsFormat.remaining(left), color = White, style = BrakeType.timer)
-                        Text("left, until ${StatsFormat.clock(endsAt, zone)}", color = FloodSoft, style = BrakeType.label)
-                    } else {
-                        Text("Ending", color = White, style = BrakeType.ringTitle)
-                        Text("one moment", color = FloodSoft, style = BrakeType.label)
-                    }
-                } else {
-                    if (elapsed != null) Text(formatElapsed(elapsed), color = White, style = BrakeType.timer)
-                    else Text("Locked", color = White, style = BrakeType.ringTitle)
-                    Text(if (s == LockState.LOCKED_APP) "from the app" else "by your card", color = FloodSoft, style = BrakeType.label)
-                }
-            }
-        }
-    }
-}
-
-/** A card floats in, taps the NFC mark (the ring pulses at the same moment) and drifts back. Held still when motion is reduced. */
-@Composable
-private fun CardHint() {
-    val c = Brake.colors
-    val clock = LocalRingClock.current
-    val card = androidx.compose.ui.unit.DpSize(64.dp, 40.dp)
-    val nfc = androidx.compose.ui.res.painterResource(Ph.Contactless)
-    Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(120.dp)) {
-            val frame = tapPhase(if (clock == null) 0.55f else (clock.value % BrakeMotion.HINT_LOOP) / BrakeMotion.HINT_LOOP)
-            val center = Offset(size.width / 2f, size.height / 2f)
-            // the mark the card lands on
-            translate(center.x - 14.dp.toPx(), center.y - 14.dp.toPx()) {
-                drawPh(nfc, c.muted, 28.dp.toPx())
-            }
-            if (clock != null && frame.ping >= 0f) {
-                val e = BrakeMotion.EaseOut.transform(frame.ping)
-                drawCircle(c.mark.copy(alpha = 0.7f * (1f - e)), (26.dp.toPx() + 30.dp.toPx() * e), center, style = Stroke(2.dp.toPx()))
-            }
-        }
-        Box(
-            Modifier.size(card.width, card.height)
-                .graphicsLayer {
-                    val f = tapPhase(if (clock == null) 0.55f else (clock.value % BrakeMotion.HINT_LOOP) / BrakeMotion.HINT_LOOP)
-                    val d = if (clock == null) 0f else f.distance
-                    translationX = d * 26.dp.toPx()
-                    translationY = d * 20.dp.toPx() - 6.dp.toPx()
-                    rotationZ = d * 12f
-                    scaleX = f.scale
-                    scaleY = f.scale
-                }
-                .background(Marigold, RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center,
-        ) { PhIcon(Ph.Key, OnMarigold, 24.dp) }
-    }
-}
 
 @Composable
 private fun UnlockedLow(state: UiState, vm: MainViewModel, onCustomDuration: () -> Unit) {

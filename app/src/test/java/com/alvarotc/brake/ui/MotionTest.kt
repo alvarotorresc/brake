@@ -31,29 +31,7 @@ class MotionTest {
     }
 }
 
-class TapPhaseTest {
-    @Test fun loopsWithoutAJump() {
-        val a = com.alvarotc.brake.ui.components.tapPhase(0f)
-        val b = com.alvarotc.brake.ui.components.tapPhase(1f)
-        assertEquals(a.distance, b.distance, 0.001f)
-        assertEquals(1f, a.distance, 0.001f)
-    }
-
-    @Test fun tapsAtHalfLoopWhereAPulseStarts() {
-        val tap = com.alvarotc.brake.ui.components.tapPhase(0.5f)
-        assertEquals(0f, tap.distance, 0.001f)
-        assertEquals(0f, tap.ping, 0.001f)
-        assertTrue(com.alvarotc.brake.ui.components.tapPhase(0.56f).scale < 0.95f)
-        assertEquals(-1f, com.alvarotc.brake.ui.components.tapPhase(0.2f).ping, 0f)
-    }
-
-    @Test fun hintLoopFitsTheSharedClockWithThePulses() {
-        val c = com.alvarotc.brake.ui.components.BrakeMotion
-        assertEquals(0, c.RING_CLOCK % c.HINT_LOOP)
-        assertEquals(0, c.RING_CLOCK % c.PULSE)
-        assertEquals(0, c.HINT_LOOP % c.PULSE_OFFSET)
-    }
-
+class ElapsedFormatTest {
     @Test fun elapsedFormat() {
         assertEquals("00:00:00", formatElapsed(0))
         assertEquals("00:41:30", formatElapsed(41 * 60_000L + 30_000L))

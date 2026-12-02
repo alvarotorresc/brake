@@ -1,6 +1,5 @@
 package com.alvarotc.brake.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -111,7 +110,6 @@ fun AlwaysBlockedScreen(state: UiState, vm: MainViewModel, onBack: () -> Unit, m
     val c = Brake.colors
     val snap = state.snapshot
     val locked = snap.state.isLocked
-    BackHandler(onBack = onBack)
     Column(modifier.fillMaxSize()) {
         BackHeader("Always blocked", onBack)
         Column(

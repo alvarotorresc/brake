@@ -13,12 +13,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.core.EmptyState
 import com.alvarotc.brake.ui.components.CodeField
+import com.alvarotc.brake.ui.components.IdleMotion
+import com.alvarotc.brake.ui.components.IllustrationView
 import com.alvarotc.brake.ui.components.RowShape
 import com.alvarotc.brake.ui.components.BrakeButton
 import com.alvarotc.brake.ui.theme.Brake
@@ -49,6 +53,8 @@ fun ColumnScope.EmergencyCodesSheetContent(codes: List<String>, onDone: () -> Un
 fun ColumnScope.CodeEntrySheetContent(error: String?, onEdit: () -> Unit, onSubmit: (String) -> Unit) {
     val c = Brake.colors
     var code by rememberSaveable { mutableStateOf("") }
+    // Small and still: a sheet with a keyboard open has little room.
+    IllustrationView(EmptyState.KEY_LOST.illustration, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp), maxWidth = 140.dp, idle = IdleMotion.FLOAT)
     Text("Emergency code", color = c.text, style = BrakeType.title)
     Text(
         "A valid code unlocks the phone, even without the card, and lets you pair a new card. Each code works once.",

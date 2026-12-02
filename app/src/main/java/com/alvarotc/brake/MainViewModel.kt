@@ -91,6 +91,12 @@ data class UiState(
     val dndAccess: Boolean = false,
     /** The accessibility service that blocks sections and websites is switched on. */
     val guardOn: Boolean = false,
+    /** The first-run tutorial has been shown. Null until the stored flag is read. */
+    val tutorialSeen: Boolean? = null,
+    /** The first app scan finished, so an empty list means no apps and not "still loading". */
+    val appsLoaded: Boolean = false,
+    /** A key was just paired: the pair sheet shows its success moment before the codes sheet takes over. */
+    val pairDone: Boolean = false,
 ) {
     /** Profile the app button would lock right now. */
     val selectedProfile: Profile
@@ -130,6 +136,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        viewModelScope.launch { app.tutorial.tutorialSeen.collect { seen -> _ui.update { it.copy(tutorialSeen = seen) } } }
         Shizuku.addBinderReceivedListenerSticky(shizukuListener)
         Shizuku.addBinderDeadListener(shizukuListener)
         Shizuku.addRequestPermissionResultListener(shizukuListener)
@@ -190,7 +197,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val snap = controller.snapshot()
             // Catches up with changes made while the app was away (access granted, notification allowed).
             app.effects.sync(snap)
-            _ui.update { it.copy(snapshot = snap, apps = apps) }
+            _ui.update { it.copy(snapshot = snap, apps = apps, appsLoaded = true) }
             policyError?.let(::emit)
         }
     }
@@ -264,6 +271,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         MessageAction.UNDO -> undoDeleteProfile()
         MessageAction.TRY_AGAIN -> retry()
         MessageAction.PAIR_CARD -> setPending(Pending.PAIR)
+    }
+
+    /** The tutorial was finished or skipped. It stays gone until Settings, Help, Replay tutorial sets the flag back. */
+    fun markTutorialSeen() {
+        _ui.update { it.copy(tutorialSeen = true) }
+        viewModelScope.launch { app.tutorial.setSeen(true) }
     }
 
     fun clearCodeError() = _ui.update { it.copy(codeError = null) }
@@ -550,7 +563,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         reloadSnapshot()
     }
 
+    /** Codes of a key that was just paired, held while the success moment plays. */
+    private var pairedCodes: List<String>? = null
+
+    /** The success moment is over: close the pair sheet and hand over to the emergency codes. */
+    private fun finishPairing() {
+        val codes = pairedCodes
+        pairedCodes = null
+        _ui.update { it.copy(pending = Pending.NONE, pairDone = false, newCodes = codes) }
+    }
+
     private suspend fun pair(tag: Tag) {
+        // A second tap during the success moment must not write a different secret to another tag.
+        if (_ui.value.pairDone) return
         val secret = SecretHasher.randomBytes(NfcCodec.SECRET_SIZE)
         val written = withContext(Dispatchers.IO) { NfcCodec.write(tag, secret) }
         if (written != NfcCodec.WriteResult.OK) {
@@ -561,8 +586,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (r is Outcome.Success) feedback.play(FeedbackEvent.KEY_PAIRED)
         report(r) { Done.CARD_PAIRED }
         if (r is Outcome.Success) {
-            _ui.update {
-                it.copy(pending = Pending.NONE, newCodes = r.value.takeIf { codes -> codes.isNotEmpty() })
+            pairedCodes = r.value.takeIf { codes -> codes.isNotEmpty() }
+            _ui.update { it.copy(pairDone = true) }
+            viewModelScope.launch {
+                delay(PAIR_SUCCESS_HOLD_MILLIS)
+                finishPairing()
             }
         }
         reloadSnapshot()
@@ -647,6 +675,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         const val REQUEST_SHIZUKU = 4711
         const val EARLY_UNLOCK_WINDOW = 60_000L
+        /** How long the pair sheet holds its success moment before it closes. */
+        const val PAIR_SUCCESS_HOLD_MILLIS = 450L
         /** Safety cap: the toast normally decides, this only frees the profile if the toast never shows. */
         const val UNDO_WINDOW = 60_000L
     }
