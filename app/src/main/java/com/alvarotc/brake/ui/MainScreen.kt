@@ -42,6 +42,7 @@ import com.alvarotc.brake.ui.components.FloodTone
 import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.BrakeSheetHost
 import com.alvarotc.brake.ui.components.Tab
+import com.alvarotc.brake.ui.components.floodIconsLight
 import com.alvarotc.brake.ui.components.lockVisual
 import com.alvarotc.brake.ui.components.rememberFloodProgress
 import com.alvarotc.brake.ui.screens.ActivityScreen
@@ -136,7 +137,7 @@ private fun ReadyScreen(
 
     val tone = lockVisual(state.snapshot.state).flood
     val flood = rememberFloodProgress(tone)
-    SystemBars(lightIcons = base.dark || tone != FloodTone.None)
+    SystemBars(lightIcons = base.dark || floodIconsLight(flood.value, rising = tone != FloodTone.None))
 
     val sheet: SheetItem? = state.newCodes?.let { SheetItem.Codes(it) }
         ?: state.earlyUnlock?.let { SheetItem.EarlyUnlock(it.plannedMillis, it.remainingMillis) }
