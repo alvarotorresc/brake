@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -40,12 +41,21 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.alvarotc.sleepnfc.core.ChartAxis
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.LockVia
 import com.alvarotc.sleepnfc.core.Ongoing
+import com.alvarotc.sleepnfc.BuildConfig
 import com.alvarotc.sleepnfc.core.RecentSession
+import com.alvarotc.sleepnfc.core.SampleGenerator
 import com.alvarotc.sleepnfc.core.Snapshot
 import com.alvarotc.sleepnfc.core.Stats
 import com.alvarotc.sleepnfc.core.StatsFilter
@@ -53,6 +63,7 @@ import com.alvarotc.sleepnfc.core.StatsFormat
 import com.alvarotc.sleepnfc.core.isLocked
 import com.alvarotc.sleepnfc.ui.components.SleepChip
 import com.alvarotc.sleepnfc.ui.components.SleepMotion
+import com.alvarotc.sleepnfc.ui.components.sleepClickable
 import com.alvarotc.sleepnfc.ui.theme.Sleep
 import com.alvarotc.sleepnfc.ui.theme.SleepColors
 import com.alvarotc.sleepnfc.ui.theme.SleepType
@@ -63,6 +74,9 @@ import kotlinx.coroutines.delay
 private val dayLetters = listOf("M", "T", "W", "T", "F", "S", "S")
 private const val RECENT_COUNT = 20
 private const val BARS_GROW_MS = 600
+private val CHART_TOP_PAD = 20.dp
+private val CHART_PLOT_HEIGHT = 150.dp
+private val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 private fun StatsFilter.label() = when (this) {
     StatsFilter.ALL -> "All"
@@ -88,17 +102,26 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
         }
     }
     val zone = remember { ZoneId.systemDefault() }
-    val stats = remember(snapshot.sessions, snapshot.state, snapshot.lockedAtMillis, snapshot.lockedProfileId, now) {
-        val at = snapshot.lockedAtMillis
-        val ongoing = if (snapshot.state.isLocked && at != null) {
-            Ongoing(at, if (snapshot.state == LockState.LOCKED_NFC) LockVia.CARD else LockVia.APP, snapshot.activeProfile.name)
-        } else null
-        Stats(snapshot.sessions, ongoing, now, zone)
+    // Debug builds only: preview the screen with generated data. Nothing is read from or written to storage.
+    var sampleOn by rememberSaveable { mutableStateOf(false) }
+    val showSample = BuildConfig.DEBUG && sampleOn
+    val sample = remember(showSample) { if (showSample) SampleGenerator.generate(System.currentTimeMillis(), zone) else null }
+    val stats = remember(sample, snapshot.sessions, snapshot.state, snapshot.lockedAtMillis, snapshot.lockedProfileId, now) {
+        if (sample != null) {
+            Stats(sample.sessions, sample.ongoing, now, zone)
+        } else {
+            val at = snapshot.lockedAtMillis
+            val ongoing = if (snapshot.state.isLocked && at != null) {
+                Ongoing(at, if (snapshot.state == LockState.LOCKED_NFC) LockVia.CARD else LockVia.APP, snapshot.activeProfile.name)
+            } else null
+            Stats(snapshot.sessions, ongoing, now, zone)
+        }
     }
 
     Column(modifier.fillMaxSize()) {
         AppBar("Activity", page = true)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            if (showSample) SampleTag(Modifier.padding(top = 8.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatsFilter.values().forEach { f -> SleepChip(f.label(), selected = f == filter, onClick = { filter = f }, small = true) }
             }
@@ -121,8 +144,30 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
                     recent.forEach { SessionRow(it, today, zone) }
                 }
             }
+            if (BuildConfig.DEBUG) {
+                Text(
+                    if (sampleOn) "Show real data" else "Show sample data",
+                    Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp).heightIn(min = 44.dp)
+                        .sleepClickable({ sampleOn = !sampleOn }, role = Role.Switch)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    color = c.muted, style = SleepType.buttonQuiet, textAlign = TextAlign.Center,
+                )
+            }
             Box(Modifier.height(24.dp))
         }
+    }
+}
+
+/** Marks the screen while it shows generated data, so it is never read as the owner's history. */
+@Composable
+private fun SampleTag(modifier: Modifier = Modifier) {
+    val c = Sleep.colors
+    Row(
+        modifier.border(1.5.dp, c.accent, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(8.dp).background(c.accent, CircleShape))
+        Text("Sample data", color = c.text, style = SleepType.nav)
     }
 }
 
@@ -144,8 +189,9 @@ private fun StatBox(label: String, value: String, modifier: Modifier) {
 }
 
 /**
- * One stacked bar per day: card part at the bottom, app part on top. Heights follow the week's busiest day and
- * never change with the filter; the filter only greys the parts that do not count.
+ * One stacked bar per day: card part at the bottom, app part on top. Bars scale to the top gridline of the hour
+ * axis and never change height with the filter; the filter only greys the parts that do not count and picks the
+ * total printed above each bar.
  */
 @Composable
 private fun WeekChart(stats: Stats, filter: StatsFilter, modifier: Modifier) {
@@ -159,36 +205,65 @@ private fun WeekChart(stats: Stats, filter: StatsFilter, modifier: Modifier) {
     fun partColor(via: LockVia, counts: Boolean): Color = if (counts) c.viaColor(via) else dim
     val cardColor = animatePart(partColor(LockVia.CARD, filter.counts(LockVia.CARD)), reduce)
     val appColor = animatePart(partColor(LockVia.APP, filter.counts(LockVia.APP)), reduce)
-    val max = stats.week.maxOf { it.totalMillis }.coerceAtLeast(1L)
+    val scale = remember(stats) { ChartAxis.scale(stats.week.maxOf { it.totalMillis }) }
     val todayIndex = stats.week.indexOfFirst { it.date == stats.todayDate }
 
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val axisStyle = SleepType.nav.copy(color = c.muted)
+    val barStyle = SleepType.nav.copy(color = c.text)
+    val axisWidth = remember(scale, axisStyle) {
+        val widest = scale.ticks.maxOf { measurer.measure(ChartAxis.tickLabel(it), axisStyle).size.width }
+        with(density) { widest.toDp() } + 8.dp
+    }
+    val description = remember(stats, filter) {
+        stats.week.mapIndexed { i, d -> "${dayNames[i]} ${StatsFormat.duration(d.millis(filter))}" }.joinToString(", ")
+    }
+
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(CHART_TOP_PAD + CHART_PLOT_HEIGHT).clearAndSetSemantics { contentDescription = "Locked time per day. $description" }) {
+            val left0 = axisWidth.toPx()
             val gap = 10.dp.toPx()
             val n = stats.week.size
-            val barW = (size.width - gap * (n - 1) - 8.dp.toPx()) / n
+            val barW = (size.width - left0 - gap * (n - 1) - 8.dp.toPx()) / n
             val radius = CornerRadius(14.dp.toPx())
             val stub = 8.dp.toPx()
             val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-            drawLine(c.line, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 2.dp.toPx(), pathEffect = dash)
+            val bottom = size.height - 1.dp.toPx()
+            val plotH = bottom - CHART_TOP_PAD.toPx()
+            fun yOf(millis: Long) = bottom - plotH * millis / scale.topMillis
+
+            scale.ticks.forEach { t ->
+                val y = yOf(t)
+                drawLine(c.line, Offset(left0, y), Offset(size.width, y), 2.dp.toPx(), pathEffect = dash)
+                val label = measurer.measure(ChartAxis.tickLabel(t), axisStyle)
+                drawText(label, topLeft = Offset(0f, (y - label.size.height / 2f).coerceIn(0f, size.height - label.size.height)))
+            }
             stats.week.forEachIndexed { i, day ->
                 val total = day.totalMillis
                 if (total <= 0L) return@forEachIndexed
-                val full = (size.height * total / max).coerceAtLeast(stub)
+                val full = (plotH * total / scale.topMillis).coerceAtLeast(stub)
                 val h = full * grow.value
-                val left = 4.dp.toPx() + i * (barW + gap)
-                val top = size.height - h
+                val left = left0 + 4.dp.toPx() + i * (barW + gap)
+                val top = bottom - h
                 val shape = Path().apply {
                     addRoundRect(RoundRect(left, top, left + barW, size.height, radius, radius, CornerRadius.Zero, CornerRadius.Zero))
                 }
                 val cardH = h * day.cardMillis / total
                 clipPath(shape) {
                     drawRect(cardColor, Offset(left, size.height - cardH), Size(barW, cardH))
-                    drawRect(appColor, Offset(left, top), Size(barW, h - cardH))
+                    drawRect(appColor, Offset(left, top), Size(barW, size.height - cardH - top))
+                }
+                val text = ChartAxis.barLabel(day.millis(filter))
+                if (text.isNotEmpty()) {
+                    val label = measurer.measure(text, barStyle, softWrap = false, maxLines = 1)
+                    val x = (left + barW / 2f - label.size.width / 2f).coerceIn(left0, size.width - label.size.width)
+                    val y = (top - label.size.height - 3.dp.toPx()).coerceAtLeast(0f)
+                    drawText(label, topLeft = Offset(x, y), alpha = grow.value)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = axisWidth + 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             dayLetters.forEachIndexed { i, d ->
                 val isToday = i == todayIndex
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
