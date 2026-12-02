@@ -12,6 +12,9 @@ enum class LockOrigin { MANUAL, DURATION, SCHEDULE }
 /** A finished lock: when it started and ended (epoch millis), how it started, and the profile it locked. */
 data class LockSession(val startMillis: Long, val endMillis: Long, val via: LockVia, val profileName: String)
 
+/** In-app sections that can be blocked while the app itself stays usable. */
+enum class Section { INSTAGRAM_REELS, YOUTUBE_SHORTS }
+
 /** Everything the app persists. */
 data class Snapshot(
     val state: LockState = LockState.UNLOCKED,
@@ -40,6 +43,14 @@ data class Snapshot(
     val failedPackages: List<String> = emptyList(),
     /** Finished locks, oldest first. Capped by the controller. */
     val sessions: List<LockSession> = emptyList(),
+    /** A 5-minute pause in progress ends at this time (epoch millis). */
+    val pauseUntilMillis: Long? = null,
+    /** ISO local date ("2026-12-02") of the last pause used: one pause per local calendar day. */
+    val lastPauseDay: String? = null,
+    /** Sections blocked at all times, even when unlocked. */
+    val alwaysSections: Set<Section> = emptySet(),
+    /** Domains blocked at all times, even when unlocked. */
+    val alwaysDomains: Set<String> = emptySet(),
 ) {
     val defaultProfile: Profile get() = profile(defaultProfileId) ?: profiles.first()
 
@@ -50,6 +61,9 @@ data class Snapshot(
     val blocked: Set<String> get() = activeProfile.apps
 
     fun profile(id: String): Profile? = profiles.firstOrNull { it.id == id }
+
+    /** True while a pause is running: the locked apps are open until [pauseUntilMillis]. */
+    fun isPaused(nowMillis: Long): Boolean = state.isLocked && pauseUntilMillis?.let { nowMillis < it } == true
 }
 
 enum class Reason {
@@ -82,6 +96,18 @@ enum class Reason {
 
     /** The unlock call changed none of the locked apps: the lock stays on so the card (or code) can retry. */
     UNLOCK_FAILED,
+
+    /** The locked profile does not allow the 5-minute pause. */
+    PAUSE_NOT_ALLOWED,
+
+    /** The one pause of the local day is already spent. */
+    PAUSE_USED_TODAY,
+
+    /** A pause is already running (or its end has not been applied yet). */
+    PAUSE_ACTIVE,
+
+    /** The pause ended but re-suspending changed nothing: the pause stays marked and the next tick retries. */
+    PAUSE_RESUME_FAILED,
 }
 
 sealed interface Outcome<out T> {

@@ -10,9 +10,9 @@ enum class FloodTone { None, Cobalt, Deep }
 
 data class LockVisual(val ring: RingStyle, val flood: FloodTone)
 
-/** Pure mapping from lock state to what is drawn. The flood covers every screen while locked. */
-fun lockVisual(state: LockState): LockVisual {
-    val ring = when (state) {
+/** Pure mapping from lock state to what is drawn. The flood covers every screen while locked; a pause opens the ring. */
+fun lockVisual(state: LockState, paused: Boolean = false): LockVisual {
+    val ring = if (paused && state != LockState.UNLOCKED) RingStyle.Waiting else when (state) {
         LockState.UNLOCKED -> RingStyle.Waiting
         LockState.LOCKED_APP -> RingStyle.Closed
         LockState.LOCKED_NFC -> RingStyle.Sealed

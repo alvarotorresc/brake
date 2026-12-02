@@ -58,6 +58,46 @@ class ProfilesTest {
         assertEquals(list, ProfileCodec.decode(ProfileCodec.encode(list)))
     }
 
+    @Test fun codecRoundTripsTheGuardFields() {
+        val list = listOf(
+            Profile(
+                "1", "Work", setOf("a.b"), Schedule(setOf(java.time.DayOfWeek.MONDAY), 60, 120),
+                pauseAllowed = true, sections = setOf(Section.INSTAGRAM_REELS, Section.YOUTUBE_SHORTS), domains = setOf("x.com", "y.org"),
+            ),
+            Profile("2", "Bare", pauseAllowed = true),
+            Profile("3", "Web", domains = setOf("z.net")),
+        )
+        assertEquals(list, ProfileCodec.decode(ProfileCodec.encode(list)))
+    }
+
+    @Test fun legacyRecordsDecodeUnchanged() {
+        val f = "\u001f"
+        val three = "1${f}Work${f}a.b,c.d"
+        val four = "2${f}Night${f}x${f}${ScheduleCodec.encode(Schedule(setOf(java.time.DayOfWeek.FRIDAY), 0, 60))}"
+        val p = ProfileCodec.decode("$three\u001e$four")
+        assertEquals(Profile("1", "Work", setOf("a.b", "c.d")), p[0])
+        assertEquals(Profile("2", "Night", setOf("x"), Schedule(setOf(java.time.DayOfWeek.FRIDAY), 0, 60)), p[1])
+    }
+
+    @Test fun profilesWithoutGuardFieldsStillEncodeAsBefore() {
+        val f = "\u001f"
+        assertEquals("1${f}Work${f}a", ProfileCodec.encode(listOf(Profile("1", "Work", setOf("a")))))
+    }
+
+    @Test fun unknownTagsAndSectionsAreIgnored() {
+        val f = "\u001f"
+        val rec = "1${f}Work${f}a${f}${f}future=zz${f}sec=NOPE,YOUTUBE_SHORTS${f}pause=1${f}garbage${f}dom=a.com,,b.com"
+        assertEquals(
+            Profile("1", "Work", setOf("a"), null, true, setOf(Section.YOUTUBE_SHORTS), setOf("a.com", "b.com")),
+            ProfileCodec.decode(rec).single(),
+        )
+    }
+
+    @Test fun domainsWithSeparatorsAreNotStored() {
+        val list = listOf(Profile("1", "Work", domains = setOf("ok.com", "bad,com", "bad\u001fcom", " ")))
+        assertEquals(setOf("ok.com"), ProfileCodec.decode(ProfileCodec.encode(list)).single().domains)
+    }
+
     // --- rules ---
 
     @Test fun namesAreCleanedValidatedAndUnique() {

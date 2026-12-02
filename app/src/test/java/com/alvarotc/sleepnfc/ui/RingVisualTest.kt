@@ -30,4 +30,10 @@ class RingVisualTest {
         assertEquals(FloodTone.None, lockVisual(LockState.UNLOCKED).flood)
         assertEquals(FloodTone.Cobalt, lockVisual(LockState.LOCKED_APP).flood)
     }
+
+    @Test fun aPauseOpensTheRingButKeepsTheFlood() {
+        val v = lockVisual(LockState.LOCKED_NFC, paused = true)
+        assertEquals(RingStyle.Waiting, v.ring)
+        assertEquals(FloodTone.Deep, v.flood)
+    }
 }

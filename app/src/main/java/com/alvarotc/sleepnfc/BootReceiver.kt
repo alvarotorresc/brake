@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.alvarotc.sleepnfc.core.Mode
+import com.alvarotc.sleepnfc.guard.GuardEnabler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -30,6 +31,8 @@ class BootReceiver : BroadcastReceiver() {
             } catch (_: Exception) {
                 // Nothing useful to do from a receiver; the app re-applies on next start.
             }
+            // Explicit here so a failure above cannot skip it; the alarm tick runs it again.
+            GuardEnabler.ensure(context)
             try {
                 // A timed lock whose end passed while the phone was off ends now; otherwise the alarm is armed again.
                 app.lockAlarms.tickAndRearm()

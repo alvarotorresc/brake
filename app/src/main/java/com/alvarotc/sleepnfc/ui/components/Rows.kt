@@ -179,7 +179,7 @@ fun ErrorBlock(title: String, modifier: Modifier = Modifier, body: @Composable C
 @Composable
 fun CodeField(
     value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, mono: Boolean = true,
-    numeric: Boolean = false,
+    numeric: Boolean = false, url: Boolean = false,
 ) {
     BasicTextField(
         value = value,
@@ -188,6 +188,10 @@ fun CodeField(
         textStyle = (if (mono) SleepType.input else SleepType.row).copy(color = Ink),
         cursorBrush = SolidColor(Cobalt),
         keyboardOptions = if (numeric) KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+        else if (url) KeyboardOptions(
+            capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false,
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
+        )
         else KeyboardOptions(capitalization = if (mono) KeyboardCapitalization.Characters else KeyboardCapitalization.Words, autoCorrectEnabled = !mono),
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
