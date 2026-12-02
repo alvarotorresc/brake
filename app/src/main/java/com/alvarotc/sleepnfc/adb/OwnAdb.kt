@@ -13,9 +13,18 @@ import com.alvarotc.sleepnfc.core.AdbEnv
 import com.alvarotc.sleepnfc.core.AdbOutcome
 import com.alvarotc.sleepnfc.core.ConnectResult
 import com.alvarotc.sleepnfc.core.NsdFilter
+import com.alvarotc.sleepnfc.core.PmCommands
 import com.alvarotc.sleepnfc.core.PortResult
 import io.github.muntashirakon.adb.AdbAuthenticationFailedException
 import io.github.muntashirakon.adb.AdbPairingRequiredException
+import io.github.muntashirakon.adb.AdbStream
+import java.io.IOException
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLProtocolException
 
@@ -43,19 +52,37 @@ class OwnAdb(context: Context) {
         return connector.ensureConnected().also { Log.i(TAG, "ensureConnected cached=$cached -> $it") }
     }
 
-    /** Runs one fixed shell command and returns its raw output. Throws IOException if the connection broke. */
+    /**
+     * Runs one fixed shell command and returns its raw output. Throws IOException if the connection broke or the
+     * command did not finish within [EXEC_TIMEOUT_MS] (libadb reads can block forever), so the caller reconnects.
+     */
     @Synchronized fun exec(command: String): String {
         val verb = command.substringBefore(" --user") // "pm suspend", "id"...: never the package list or secrets
-        try {
-            manager.openStream(AdbShell.destination(command)).use { stream ->
-                val input = stream.openInputStream()
-                val out = AdbShell.readToEnd(input::read, stream::isClosed)
-                Log.i(TAG, "exec '$verb' -> ${out.length} chars, tail='${out.takeLast(40).replace('\n', ' ')}'")
-                return out
+        val complete: ((String) -> Boolean)? = if (command.contains(PmCommands.RC_MARKER)) AdbShell::hasExitCode else null
+        val stream = AtomicReference<AdbStream?>(null)
+        val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "own-adb-exec").apply { isDaemon = true } }
+        val task = worker.submit(Callable {
+            manager.openStream(AdbShell.destination(command)).use { s ->
+                stream.set(s)
+                val input = s.openInputStream()
+                AdbShell.readToEnd(input::read, complete, s::isClosed)
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "exec '$verb' threw", e)
-            throw e
+        })
+        try {
+            val out = task.get(EXEC_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            Log.i(TAG, "exec '$verb' -> ${out.length} chars, tail='${out.takeLast(40).replace('\n', ' ')}'")
+            return out
+        } catch (e: TimeoutException) {
+            Log.w(TAG, "exec '$verb' timed out")
+            task.cancel(true) // interrupts libadb's wait; the worker's `use` then closes the stream
+            runCatching { stream.get()?.close() }
+            throw IOException("shell timeout")
+        } catch (e: ExecutionException) {
+            val cause = e.cause ?: e
+            Log.w(TAG, "exec '$verb' threw", cause)
+            throw if (cause is Exception) cause else e
+        } finally {
+            worker.shutdownNow()
         }
     }
 
@@ -141,6 +168,7 @@ class OwnAdb(context: Context) {
 
     private companion object {
         const val TAG = "SleepAdb"
+        const val EXEC_TIMEOUT_MS = 10_000L
         const val PAIRED = "paired"
         const val ADB_WIFI_ENABLED = "adb_wifi_enabled"
         const val ADB_ALLOWED_TIME = "adb_allowed_connection_time"

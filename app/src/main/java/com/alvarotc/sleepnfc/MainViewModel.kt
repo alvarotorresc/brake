@@ -19,6 +19,7 @@ import com.alvarotc.sleepnfc.core.Schedule
 import com.alvarotc.sleepnfc.core.SecretHasher
 import com.alvarotc.sleepnfc.core.Snapshot
 import com.alvarotc.sleepnfc.core.StatsFormat
+import com.alvarotc.sleepnfc.core.TapGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -326,11 +327,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onNotificationPermissionResult() {
         viewModelScope.launch(Dispatchers.IO) { app.effects.sync(controller.snapshot()) }
     }
+    private val tapGate = TapGate(System::currentTimeMillis)
 
     /** Called from the NFC callback / intent (any thread). */
     fun onTag(tag: Tag, prefetchedSecret: ByteArray? = null) {
+        // One physical tap can reach us twice (launch intent + reader mode): only the first counts.
+        if (!tapGate.tryStart()) return
         viewModelScope.launch(Dispatchers.IO) {
-            guardedSuspend {
+            try { guardedSuspend {
                 val pending = _ui.value.pending
                 if (pending == Pending.PAIR) {
                     pair(tag)
@@ -342,7 +346,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         handleSecret(pending, secret)
                     }
                 }
-            }
+            } } finally { tapGate.finish() }
         }
     }
 

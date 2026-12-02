@@ -175,6 +175,34 @@ class PmCommandsTest {
         assertEquals("ok __rc=0", AdbShell.readToEnd(reader("ok ", "__rc=0") { -1 }) { true })
     }
 
+    private fun neverReadAgain(vararg chunks: String): (ByteArray) -> Int =
+        reader(*chunks) { fail("read called after completion"); -1 }
+
+    @Test fun readToEndStopsAtSentinelWithoutAnotherRead() {
+        val out = AdbShell.readToEnd(neverReadAgain("Package a new suspended state: true\n", "__rc=0\n"), AdbShell::hasExitCode) { false }
+        assertEquals(ShellResult(0, "Package a new suspended state: true\n"), ShellResult.parse(out))
+    }
+
+    @Test fun readToEndHandlesCrLf() {
+        val out = AdbShell.readToEnd(neverReadAgain("ok\r\n__rc=0\r\n"), AdbShell::hasExitCode) { false }
+        assertEquals(0, ShellResult.parse(out).code)
+    }
+
+    @Test fun readToEndSentinelSplitAcrossChunks() {
+        val out = AdbShell.readToEnd(neverReadAgain("ok\n__r", "c=1", "2", "\r", "\n"), AdbShell::hasExitCode) { false }
+        assertEquals(12, ShellResult.parse(out).code)
+    }
+
+    @Test fun sentinelNeedsTheLineEnd() {
+        // "__rc=1" could still become "__rc=12": not complete until the line ends.
+        assertTrue(!AdbShell.hasExitCode("__rc=1"))
+        assertTrue(AdbShell.hasExitCode("__rc=1\n"))
+    }
+
+    @Test fun readToEndWithoutSentinelStillReadsToEof() {
+        assertEquals("uid=2000", AdbShell.readToEnd(reader("uid=", "2000") { -1 }, null) { true })
+    }
+
     @Test fun closeWhileWaitingKeepsWhatWasRead() {
         // libadb throws "Stream closed." when the peer closes during a blocked read: that is the end, not an error.
         val out = AdbShell.readToEnd(reader("package a new suspended state: true\n", "__rc=0") { throw java.io.IOException("Stream closed.") }) { true }
