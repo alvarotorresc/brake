@@ -27,6 +27,15 @@ object PmCommands {
     }
 }
 
+/**
+ * ADB destination for a shell command. Built by hand on purpose: libadb's `openStream(SHELL, cmd)` wraps any argument
+ * containing a space in quotes, so `sh` looks for a program literally named "pm suspend ...". Only strings from
+ * [PmCommands] (validated package names) or fixed literals may be passed here.
+ */
+object AdbShell {
+    fun destination(command: String): String = "shell:$command"
+}
+
 /** Splits raw shell output into the text and the exit code from the `__rc=` sentinel (missing = -1). */
 data class ShellResult(val code: Int, val output: String) {
     companion object {

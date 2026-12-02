@@ -2,6 +2,7 @@ package com.alvarotc.sleepnfc.adb
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Log
 import com.alvarotc.sleepnfc.core.AdbOutcome
 import com.alvarotc.sleepnfc.core.AdbUnavailableException
 import com.alvarotc.sleepnfc.core.Enforcer
@@ -17,11 +18,12 @@ import java.io.IOException
  */
 class AdbEnforcer(private val context: Context, private val adb: OwnAdb) : Enforcer {
     override fun setLocked(locked: Boolean, packages: Set<String>): List<String> {
+        Log.i(TAG, "setLocked($locked) for ${packages.size} packages")
         connect(unlocking = !locked)
         val failed = suspend(packages, locked).toMutableList()
         // Same install-block substitute as Shizuku mode: Play Store off while locked.
         if (playStoreInstalled()) failed += enable(PLAY_STORE, !locked)
-        return failed.distinct().sorted()
+        return failed.distinct().sorted().also { Log.i(TAG, "setLocked($locked) failed=${it.size}") }
     }
 
     override fun setHardening(enabled: Boolean) = Unit
@@ -35,16 +37,24 @@ class AdbEnforcer(private val context: Context, private val adb: OwnAdb) : Enfor
     /** Runs [command]; on a broken connection reconnects once and retries (pm calls are idempotent). */
     private fun run(command: String, unlocking: Boolean): ShellResult {
         try {
-            return ShellResult.parse(adb.exec(command))
+            return logged(ShellResult.parse(adb.exec(command)))
         } catch (e: IOException) {
+            Log.w(TAG, "Shell call failed, reconnecting", e)
             adb.disconnect()
             connect(unlocking)
             return try {
-                ShellResult.parse(adb.exec(command))
+                logged(ShellResult.parse(adb.exec(command)))
             } catch (e2: IOException) {
+                Log.w(TAG, "Shell call failed after reconnecting", e2)
                 throw AdbUnavailableException(AdbOutcome.Failed("connection lost"), unlocking)
             }
         }
+    }
+
+    /** pm output holds only package names and states, never secrets. */
+    private fun logged(r: ShellResult): ShellResult {
+        if (r.code != 0) Log.w(TAG, "pm exited ${r.code}: ${r.output.take(500)}")
+        return r
     }
 
     private fun suspend(packages: Set<String>, suspended: Boolean): List<String> {
@@ -74,5 +84,6 @@ class AdbEnforcer(private val context: Context, private val adb: OwnAdb) : Enfor
 
     companion object {
         const val PLAY_STORE = "com.android.vending"
+        private const val TAG = "SleepAdb"
     }
 }

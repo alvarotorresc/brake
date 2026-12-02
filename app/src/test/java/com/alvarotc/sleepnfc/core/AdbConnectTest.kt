@@ -157,6 +157,13 @@ class PmCommandsTest {
         assertNull(PmCommands.suspend(listOf("bad name"), true).command)
     }
 
+    @Test fun shellDestinationKeepsTheCommandUnquoted() {
+        val cmd = PmCommands.suspend(setOf("com.a", "com.b"), true).command!!
+        // libadb's own builder would send shell:"pm suspend ...", which sh runs as one program name.
+        assertEquals("shell:pm suspend --user 0 com.a com.b; echo __rc=\$?", AdbShell.destination(cmd))
+        assertEquals("shell:id", AdbShell.destination("id"))
+    }
+
     @Test fun enableCommands() {
         assertEquals("pm disable-user --user 0 com.android.vending; echo __rc=\$?", PmCommands.enabled(listOf("com.android.vending"), false).command)
         assertEquals("pm enable --user 0 com.android.vending; echo __rc=\$?", PmCommands.enabled(listOf("com.android.vending"), true).command)

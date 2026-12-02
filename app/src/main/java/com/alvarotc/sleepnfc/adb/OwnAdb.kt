@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.provider.Settings
+import android.util.Log
 import com.alvarotc.sleepnfc.core.AdbConnector
+import com.alvarotc.sleepnfc.core.AdbShell
 import com.alvarotc.sleepnfc.core.AdbEnv
 import com.alvarotc.sleepnfc.core.AdbOutcome
 import com.alvarotc.sleepnfc.core.ConnectResult
@@ -14,7 +16,6 @@ import com.alvarotc.sleepnfc.core.NsdFilter
 import com.alvarotc.sleepnfc.core.PortResult
 import io.github.muntashirakon.adb.AdbAuthenticationFailedException
 import io.github.muntashirakon.adb.AdbPairingRequiredException
-import io.github.muntashirakon.adb.LocalServices
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLProtocolException
 
@@ -37,16 +38,30 @@ class OwnAdb(context: Context) {
     fun onWifi(): Boolean = env.onWifi()
     fun isConnected(): Boolean = runCatching { manager.isConnected }.getOrDefault(false)
 
-    @Synchronized fun ensureConnected(): AdbOutcome = connector.ensureConnected()
+    @Synchronized fun ensureConnected(): AdbOutcome {
+        val cached = isConnected()
+        return connector.ensureConnected().also { Log.i(TAG, "ensureConnected cached=$cached -> $it") }
+    }
 
     /** Runs one fixed shell command and returns its raw output. Throws IOException if the connection broke. */
     @Synchronized fun exec(command: String): String {
-        manager.openStream(LocalServices.SHELL, command).use { stream ->
-            return stream.openInputStream().readBytes().toString(Charsets.UTF_8)
+        val verb = command.substringBefore(" --user") // "pm suspend", "id"...: never the package list or secrets
+        try {
+            manager.openStream(AdbShell.destination(command)).use { stream ->
+                val out = stream.openInputStream().readBytes().toString(Charsets.UTF_8)
+                Log.i(TAG, "exec '$verb' -> ${out.length} chars, tail='${out.takeLast(40).replace('\n', ' ')}'")
+                return out
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "exec '$verb' threw", e)
+            throw e
         }
     }
 
-    fun disconnect() = runCatching { manager.disconnect() }
+    fun disconnect() = runCatching {
+        Log.w(TAG, "disconnect", Throwable("caller"))
+        manager.disconnect()
+    }
 
     /** Boot helper: switches wireless debugging on when we are allowed to. No connection is made. */
     fun enableWirelessDebuggingIfPermitted() {
@@ -99,7 +114,9 @@ class OwnAdb(context: Context) {
             var last: ConnectResult = ConnectResult.Error("no route")
             for (host in listOfNotNull("127.0.0.1", lastHost).distinct()) {
                 last = try {
-                    if (manager.connect(host, port)) return ConnectResult.Ok
+                    val ok = manager.connect(host, port)
+                    Log.i(TAG, "connect $host:$port -> $ok (connected=${isConnected()})")
+                    if (ok) return ConnectResult.Ok
                     ConnectResult.Error("connection refused")
                 } catch (e: AdbAuthenticationFailedException) {
                     return ConnectResult.AuthRejected
@@ -110,6 +127,7 @@ class OwnAdb(context: Context) {
                 } catch (e: SSLProtocolException) {
                     ConnectResult.AuthRejected
                 } catch (e: Exception) {
+                    Log.w(TAG, "Connect to $host:$port failed", e)
                     ConnectResult.Error(e.javaClass.simpleName)
                 }
                 if (last is ConnectResult.AuthRejected) return last
@@ -121,6 +139,7 @@ class OwnAdb(context: Context) {
     }
 
     private companion object {
+        const val TAG = "SleepAdb"
         const val PAIRED = "paired"
         const val ADB_WIFI_ENABLED = "adb_wifi_enabled"
         const val ADB_ALLOWED_TIME = "adb_allowed_connection_time"
