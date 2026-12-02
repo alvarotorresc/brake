@@ -22,6 +22,7 @@ class BrakeApp : Application() {
     val lockAlarms by lazy { LockAlarms(this) { controller } }
 
     val visibility = AppVisibility()
+    val tutorial by lazy { TutorialStore(brakeDataStore) }
     val feedback by lazy { Feedback(this, FeedbackSettingsStore(brakeDataStore), visibility) }
 
     override fun onCreate() {
