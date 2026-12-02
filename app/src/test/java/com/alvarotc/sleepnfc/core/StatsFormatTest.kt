@@ -1,0 +1,42 @@
+package com.alvarotc.sleepnfc.core
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class StatsFormatTest {
+    private val utc = ZoneId.of("UTC")
+    private val m = 60_000L
+
+    @Test fun durations() {
+        assertEquals("0m", StatsFormat.duration(0))
+        assertEquals("0m", StatsFormat.duration(59_999))
+        assertEquals("45m", StatsFormat.duration(45 * m))
+        assertEquals("1h 00m", StatsFormat.duration(60 * m))
+        assertEquals("8h 05m", StatsFormat.duration(8 * 60 * m + 5 * m))
+        assertEquals("0m", StatsFormat.duration(-5))
+    }
+
+    @Test fun streaks() {
+        assertEquals("0 days", StatsFormat.streak(0))
+        assertEquals("1 day", StatsFormat.streak(1))
+        assertEquals("3 days", StatsFormat.streak(3))
+    }
+
+    @Test fun dayLabels() {
+        val today = LocalDate.parse("2026-12-02")
+        assertEquals("Today", StatsFormat.dayLabel(today, today))
+        assertEquals("Yesterday", StatsFormat.dayLabel(today.minusDays(1), today))
+        assertEquals("Mon 30 Nov", StatsFormat.dayLabel(LocalDate.parse("2026-11-30"), today))
+        assertEquals("Tue 1 Dec", StatsFormat.dayLabel(LocalDate.parse("2026-12-01").minusDays(0), today.plusDays(5)))
+    }
+
+    @Test fun timeRange() {
+        val s = LocalDateTime.parse("2026-12-01T22:10").atZone(utc).toInstant().toEpochMilli()
+        val e = LocalDateTime.parse("2026-12-02T07:45").atZone(utc).toInstant().toEpochMilli()
+        assertEquals("22:10–07:45", StatsFormat.timeRange(s, e, utc))
+        assertEquals("22:10–now", StatsFormat.timeRange(s, null, utc))
+    }
+}
