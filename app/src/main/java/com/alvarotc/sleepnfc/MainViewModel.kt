@@ -68,6 +68,9 @@ data class UiState(
     /** How long the next app lock lasts. Null means until someone unlocks. */
     val selectedDurationMillis: Long? = null,
     val earlyUnlock: EarlyUnlock? = null,
+    /** "Turn on Do Not Disturb while locked", and whether the system lets us change Do Not Disturb. */
+    val dndWhileLocked: Boolean = false,
+    val dndAccess: Boolean = false,
 ) {
     /** Profile the app button would lock right now. */
     val selectedProfile: Profile
@@ -126,6 +129,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     nfcAvailable = adapter != null,
                     nfcEnabled = adapter?.isEnabled == true,
                     snapshot = controller.snapshot(),
+                    dndWhileLocked = app.effects.dndEnabled(),
+                    dndAccess = app.effects.dndAccessGranted(),
                 )
             }
             var message: String? = null
@@ -142,6 +147,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (mode.ready) app.lockAlarms.tickAndRearm()
             val apps = AppRepository.blockableApps(app)
             val snap = controller.snapshot()
+            // Catches up with changes made while the app was away (access granted, notification allowed).
+            app.effects.sync(snap)
             _ui.update { it.copy(snapshot = snap, apps = apps, message = message ?: it.message) }
         }
     }
@@ -302,6 +309,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setHardening(enabled: Boolean) = guarded {
         report(controller.setHardening(enabled)) { if (enabled) "Hardening ON" else "Hardening OFF" }
+    }
+
+    fun setDndWhileLocked(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            app.effects.setDndEnabled(enabled)
+            app.effects.sync(controller.snapshot())
+            _ui.update { it.copy(dndWhileLocked = enabled) }
+        }
+    }
+
+    /** True when the notification permission should be requested now (once, and only if it is missing). */
+    suspend fun shouldAskNotificationPermission(): Boolean = app.effects.shouldAskNotificationPermission()
+
+    /** The permission answer arrived: show the notification if a lock is on. */
+    fun onNotificationPermissionResult() {
+        viewModelScope.launch(Dispatchers.IO) { app.effects.sync(controller.snapshot()) }
     }
 
     /** Called from the NFC callback / intent (any thread). */

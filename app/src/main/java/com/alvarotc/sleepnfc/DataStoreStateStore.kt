@@ -18,7 +18,7 @@ import com.alvarotc.sleepnfc.core.Snapshot
 import com.alvarotc.sleepnfc.core.StateStore
 import kotlinx.coroutines.flow.first
 
-private val Context.sleepDataStore: DataStore<Preferences> by preferencesDataStore(name = "sleepnfc")
+internal val Context.sleepDataStore: DataStore<Preferences> by preferencesDataStore(name = "sleepnfc")
 
 class DataStoreStateStore(context: Context) : StateStore {
     private val ds = context.applicationContext.sleepDataStore

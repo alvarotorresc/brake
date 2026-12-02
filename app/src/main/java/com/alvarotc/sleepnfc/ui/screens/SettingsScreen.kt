@@ -1,5 +1,7 @@
 package com.alvarotc.sleepnfc.ui.screens
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.alvarotc.sleepnfc.MainViewModel
 import com.alvarotc.sleepnfc.Pending
@@ -93,6 +96,30 @@ fun SettingsScreen(
                 "While it's on, emergency codes won't unlock the phone. Your card still does, and it can't be turned off early.",
                 color = c.muted, style = SleepType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
             )
+            Section("While locked") {
+                val context = LocalContext.current
+                val openAccess = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+                SettingRow("Turn on Do Not Disturb while locked", trailing = {
+                    SleepSwitch(
+                        state.dndWhileLocked,
+                        { on ->
+                            vm.setDndWhileLocked(on)
+                            if (on && !state.dndAccess) openAccess()
+                        },
+                        enabled = true, label = "Turn on Do Not Disturb while locked",
+                    )
+                })
+                SettingRow(
+                    "Do Not Disturb access", onClick = openAccess, divider = true, chevron = true,
+                    value = if (state.dndAccess) "Allowed" else "Not allowed",
+                )
+            }
+            if (state.dndWhileLocked && !state.dndAccess) {
+                Text(
+                    "Allow SleepNFC under Do Not Disturb access. It starts working the next time you lock.",
+                    color = c.muted, style = SleepType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
 
             Section("Protection") {
                 SettingRow("Harden", trailing = {
