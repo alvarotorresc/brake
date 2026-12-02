@@ -15,6 +15,7 @@ import com.alvarotc.sleepnfc.MainViewModel
 import com.alvarotc.sleepnfc.Pending
 import com.alvarotc.sleepnfc.UiState
 import com.alvarotc.sleepnfc.core.Mode
+import com.alvarotc.sleepnfc.core.StatsFormat
 import com.alvarotc.sleepnfc.core.isLocked
 import com.alvarotc.sleepnfc.ui.components.GroupLabel
 import com.alvarotc.sleepnfc.ui.components.PillKind
@@ -36,6 +37,7 @@ fun SettingsScreen(
     onOpenProfiles: () -> Unit,
     onOpenCodeEntry: () -> Unit,
     onOpenConnect: () -> Unit,
+    onOpenStrict: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = Sleep.colors
@@ -79,6 +81,18 @@ fun SettingsScreen(
             Section("Recovery") {
                 SettingRow("Enter emergency code", onClick = onOpenCodeEntry, chevron = true)
             }
+
+            val strictUntil = snap.strictUntilMillis?.takeIf { it > System.currentTimeMillis() }
+            Section("Strict mode") {
+                SettingRow(
+                    "Strict mode", onClick = onOpenStrict, chevron = true,
+                    value = strictUntil?.let { "Until ${StatsFormat.dateTime(it, java.time.ZoneId.systemDefault())}" } ?: "Off",
+                )
+            }
+            Text(
+                "While it's on, emergency codes won't unlock the phone. Your card still does, and it can't be turned off early.",
+                color = c.muted, style = SleepType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
+            )
 
             Section("Protection") {
                 SettingRow("Harden", trailing = {
