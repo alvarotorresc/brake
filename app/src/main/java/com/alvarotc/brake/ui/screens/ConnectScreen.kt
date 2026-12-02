@@ -3,7 +3,6 @@ package com.alvarotc.brake.ui.screens
 import com.alvarotc.brake.ui.components.BrakePanel
 import android.Manifest
 import android.content.pm.PackageManager
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -57,7 +56,6 @@ fun ConnectScreen(state: UiState, vm: MainViewModel, onClose: () -> Unit, modifi
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifGranted = it }
     var code by rememberSaveable { mutableStateOf("") }
 
-    BackHandler { onClose() }
     LaunchedEffect(pairing) { if (pairing == PairingState.Success) vm.onPaired() }
     LaunchedEffect(Unit) {
         vm.refreshAdb()

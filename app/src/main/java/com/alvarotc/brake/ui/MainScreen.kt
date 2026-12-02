@@ -2,7 +2,6 @@ package com.alvarotc.brake.ui
 
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -27,7 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.core.AppPage
 import com.alvarotc.brake.core.Messages
+import com.alvarotc.brake.core.PageNav
+import com.alvarotc.brake.core.SubPage
 import com.alvarotc.brake.core.ProfileRules
 import com.alvarotc.brake.ui.components.BrakeToastHost
 import com.alvarotc.brake.ui.components.ToastHostState
@@ -41,6 +43,7 @@ import com.alvarotc.brake.ui.components.FloodBackground
 import com.alvarotc.brake.ui.components.FloodTone
 import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.BrakeSheetHost
+import com.alvarotc.brake.ui.components.PageHost
 import com.alvarotc.brake.ui.components.Tab
 import com.alvarotc.brake.ui.components.floodIconsLight
 import com.alvarotc.brake.ui.components.lockVisual
@@ -66,6 +69,7 @@ import com.alvarotc.brake.ui.screens.HomeScreen
 import com.alvarotc.brake.ui.screens.PairCardSheetContent
 import com.alvarotc.brake.ui.screens.SettingsScreen
 import com.alvarotc.brake.ui.screens.SetupScreen
+import com.alvarotc.brake.ui.screens.TutorialScreen
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.ThemeMode
 
@@ -89,20 +93,36 @@ fun MainScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeM
     // Messages are events: they are taken from the view model here and shown one by one by the host in ReadyScreen.
     val toasts = remember { ToastHostState() }
     LaunchedEffect(vm) { vm.messages.collect(toasts::show) }
+    val ready = state.mode.ready
+    val page = PageNav.resolve(state.loaded, state.tutorialSeen, ready, connecting)
     Box(Modifier.fillMaxSize().background(c.background)) {
-        when {
-            connecting -> {
-                SystemBars(lightIcons = c.dark)
-                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                    ConnectScreen(state, vm, onClose = { connecting = false })
+        // Full-screen pages (tutorial, Setup, Connect, the app) change with the sub-screen transition and the
+        // predictive back gesture. Connect is the only one with a way back.
+        PageHost(
+            page,
+            parentOf = { PageNav.parent(it, ready) },
+            directionOf = { from, to -> PageNav.direction(from, to) },
+            onPop = { connecting = false },
+            modifier = Modifier.fillMaxSize(),
+        ) { p ->
+            when (p) {
+                AppPage.LOADING -> SystemBars(lightIcons = c.dark)
+                AppPage.TUTORIAL -> {
+                    SystemBars(lightIcons = c.dark)
+                    TutorialScreen(connectionReady = ready, onFinish = vm::markTutorialSeen)
                 }
+                AppPage.CONNECT -> {
+                    SystemBars(lightIcons = c.dark)
+                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                        ConnectScreen(state, vm, onClose = { connecting = false })
+                    }
+                }
+                AppPage.SETUP -> {
+                    SystemBars(lightIcons = c.dark)
+                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { SetupScreen(state, vm, onConnect = { connecting = true }) }
+                }
+                AppPage.READY -> ReadyScreen(state, vm, toasts, themeMode, onThemeMode, onConnect = { connecting = true })
             }
-            !state.loaded -> SystemBars(lightIcons = c.dark)
-            !state.mode.ready -> {
-                SystemBars(lightIcons = c.dark)
-                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { SetupScreen(state, vm, onConnect = { connecting = true }) }
-            }
-            else -> ReadyScreen(state, vm, toasts, themeMode, onThemeMode, onConnect = { connecting = true })
         }
     }
 }
@@ -128,6 +148,8 @@ private fun ReadyScreen(
     var profilesPage by rememberSaveable { mutableStateOf(false) }
     var alwaysPage by rememberSaveable { mutableStateOf(false) }
     var editingProfile by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastEditing by rememberSaveable { mutableStateOf<String?>(null) }
+    if (editingProfile != null) lastEditing = editingProfile
     var codeEntry by rememberSaveable { mutableStateOf(false) }
     var nameFor by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -156,29 +178,56 @@ private fun ReadyScreen(
     CompositionLocalProvider(LocalBrakeColors provides colors) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
-                val editing = editingProfile
-                when {
-                    tab == Tab.Settings && editing != null -> AppPickerScreen(
-                        state, vm, editing, onBack = { editingProfile = null },
-                        onRename = { nameFor = editing }, onDelete = { deleteFor = editing },
-                        onSchedule = { scheduleFor = editing },
-                    )
-                    tab == Tab.Settings && alwaysPage -> AlwaysBlockedScreen(state, vm, onBack = { alwaysPage = false })
-                    tab == Tab.Settings && profilesPage -> ProfilesScreen(
-                        state, onBack = { profilesPage = false }, onOpen = { editingProfile = it }, onNew = { nameFor = "" },
-                    )
-                    else -> Crossfade(tab, animationSpec = tween(BrakeMotion.CROSSFADE), label = "tab") { t ->
-                        when (t) {
-                            Tab.Home -> HomeScreen(state, vm, onCustomDuration = { customDuration = true })
-                            Tab.Activity -> ActivityScreen(state.snapshot)
-                            Tab.Settings -> SettingsScreen(
-                                state, vm, themeMode, onThemeMode,
-                                onOpenProfiles = { profilesPage = true },
-                                onOpenAlways = { alwaysPage = true },
-                                onOpenCodeEntry = { codeEntry = true },
-                                onOpenConnect = onConnect,
-                                onOpenStrict = { strictSheet = true },
+                // Profiles, the app picker and Always blocked are pushed over Settings; Back pops them.
+                val sub = when {
+                    tab != Tab.Settings -> SubPage.ROOT
+                    editingProfile != null -> SubPage.PICKER
+                    alwaysPage -> SubPage.ALWAYS
+                    profilesPage -> SubPage.PROFILES
+                    else -> SubPage.ROOT
+                }
+                val pop = {
+                    when (sub) {
+                        SubPage.PICKER -> editingProfile = null
+                        SubPage.PROFILES -> profilesPage = false
+                        SubPage.ALWAYS -> alwaysPage = false
+                        SubPage.ROOT -> Unit
+                    }
+                }
+                PageHost(
+                    sub,
+                    parentOf = PageNav::parent,
+                    directionOf = { from, to -> PageNav.direction(from, to) },
+                    onPop = pop,
+                    modifier = Modifier.fillMaxSize(),
+                ) { p ->
+                    when (p) {
+                        SubPage.PICKER -> {
+                            // Kept for the exit animation, when the state has already moved on.
+                            val editing = editingProfile ?: lastEditing
+                            if (editing != null) AppPickerScreen(
+                                state, vm, editing, onBack = { editingProfile = null },
+                                onRename = { nameFor = editing }, onDelete = { deleteFor = editing },
+                                onSchedule = { scheduleFor = editing },
                             )
+                        }
+                        SubPage.ALWAYS -> AlwaysBlockedScreen(state, vm, onBack = { alwaysPage = false })
+                        SubPage.PROFILES -> ProfilesScreen(
+                            state, onBack = { profilesPage = false }, onOpen = { editingProfile = it }, onNew = { nameFor = "" },
+                        )
+                        SubPage.ROOT -> Crossfade(tab, animationSpec = tween(BrakeMotion.CROSSFADE), label = "tab") { t ->
+                            when (t) {
+                                Tab.Home -> HomeScreen(state, vm, onCustomDuration = { customDuration = true })
+                                Tab.Activity -> ActivityScreen(state.snapshot)
+                                Tab.Settings -> SettingsScreen(
+                                    state, vm, themeMode, onThemeMode,
+                                    onOpenProfiles = { profilesPage = true },
+                                    onOpenAlways = { alwaysPage = true },
+                                    onOpenCodeEntry = { codeEntry = true },
+                                    onOpenConnect = onConnect,
+                                    onOpenStrict = { strictSheet = true },
+                                )
+                            }
                         }
                     }
                 }
@@ -203,7 +252,7 @@ private fun ReadyScreen(
         sheet,
         onDismiss = when (sheet) {
             is SheetItem.Codes, null -> null
-            is SheetItem.Waiting -> ({ vm.setPending(Pending.NONE) })
+            is SheetItem.Waiting -> if (state.pairDone) null else ({ vm.setPending(Pending.NONE) })
             SheetItem.CodeEntry -> ({ codeEntry = false })
             is SheetItem.ProfileName -> ({ nameFor = null })
             is SheetItem.DeleteProfile -> ({ deleteFor = null })
@@ -215,7 +264,7 @@ private fun ReadyScreen(
     ) { item ->
         when (item) {
             is SheetItem.Codes -> EmergencyCodesSheetContent(item.codes, vm::dismissCodes)
-            is SheetItem.Waiting -> PairCardSheetContent(item.pending) { vm.setPending(Pending.NONE) }
+            is SheetItem.Waiting -> PairCardSheetContent(item.pending, state.pairDone) { vm.setPending(Pending.NONE) }
             SheetItem.CodeEntry -> {
                 LaunchedEffect(Unit) { vm.clearCodeError() }
                 CodeEntrySheetContent(state.codeError, onEdit = vm::clearCodeError) { code ->

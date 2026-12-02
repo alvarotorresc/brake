@@ -64,7 +64,9 @@ import com.alvarotc.brake.core.Stats
 import com.alvarotc.brake.core.StatsFilter
 import com.alvarotc.brake.core.StatsFormat
 import com.alvarotc.brake.core.isLocked
+import com.alvarotc.brake.core.EmptyState
 import com.alvarotc.brake.ui.components.BrakeChip
+import com.alvarotc.brake.ui.components.EmptyStateView
 import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.brakeClickable
 import com.alvarotc.brake.ui.theme.Brake
@@ -137,10 +139,7 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
             Text("Recent sessions", Modifier.padding(top = 28.dp), color = c.text, style = BrakeType.title)
             val recent = stats.recent(RECENT_COUNT)
             if (recent.isEmpty()) {
-                Text(
-                    "No sessions yet. Your first lock will show up here.",
-                    Modifier.padding(top = 8.dp).widthIn(max = 320.dp), color = c.muted, style = BrakeType.body,
-                )
+                EmptyStateView(EmptyState.ACTIVITY, Modifier.padding(top = 8.dp))
             } else {
                 val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
                 Column(Modifier.padding(top = 8.dp)) {
