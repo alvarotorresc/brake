@@ -34,7 +34,8 @@ object WebGuard {
     private fun findUrlBar(root: AccessibilityNodeInfo?, viewId: String): AccessibilityNodeInfo? {
         if (root == null) return null
         root.findAccessibilityNodeInfosByViewId(viewId).firstOrNull()?.let { return it }
-        return walk(root, viewId)
+        // Package-prefixed ids are reliable through the platform lookup; only bare test tags need the walk.
+        return if (':' in viewId) null else walk(root, viewId)
     }
 
     /** Bounded depth-first search by view id, for when the platform lookup finds nothing (e.g. Compose test tags). */
