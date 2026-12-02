@@ -216,13 +216,21 @@ class LockController(
     /** What unlock must restore: the persisted set, or (a lock saved before it existed) the locked profile's apps. */
     private fun toRestore(s: Snapshot): Set<String> = s.suspended.ifEmpty { s.blocked }
 
+    /** The unlocked state, with the lock that just ended appended to the history (skipped for a legacy lock). */
     private fun unlockedCopy(s: Snapshot, failed: List<String>): Snapshot = s.copy(
+        sessions = withSession(s),
         state = LockState.UNLOCKED,
         lockedProfileId = null,
         lockedAtMillis = null,
         suspended = failed.toSet(),
         failedPackages = failed,
     )
+
+    private fun withSession(s: Snapshot): List<LockSession> {
+        val start = s.lockedAtMillis ?: return s.sessions
+        val via = if (s.state == LockState.LOCKED_NFC) LockVia.CARD else LockVia.APP
+        return (s.sessions + LockSession(start, clock(), via, s.activeProfile.name)).takeLast(MAX_SESSIONS)
+    }
 
     private fun cardMatches(s: Snapshot, secret: ByteArray): Boolean =
         s.card?.let { SecretHasher.verify(secret, it) } ?: false
@@ -231,5 +239,6 @@ class LockController(
 
     companion object {
         const val MIN_SECRET_SIZE = 16
+        const val MAX_SESSIONS = 200
     }
 }

@@ -4,6 +4,11 @@ enum class LockState { UNLOCKED, LOCKED_NFC, LOCKED_APP }
 
 val LockState.isLocked: Boolean get() = this != LockState.UNLOCKED
 
+enum class LockVia { CARD, APP }
+
+/** A finished lock: when it started and ended (epoch millis), how it started, and the profile it locked. */
+data class LockSession(val startMillis: Long, val endMillis: Long, val via: LockVia, val profileName: String)
+
 /** Everything the app persists. */
 data class Snapshot(
     val state: LockState = LockState.UNLOCKED,
@@ -23,6 +28,8 @@ data class Snapshot(
     val repairAllowed: Boolean = false,
     /** Packages the last lock/unlock call could not (un)suspend. Surfaced in the UI. */
     val failedPackages: List<String> = emptyList(),
+    /** Finished locks, oldest first. Capped by the controller. */
+    val sessions: List<LockSession> = emptyList(),
 ) {
     val defaultProfile: Profile get() = profile(defaultProfileId) ?: profiles.first()
 

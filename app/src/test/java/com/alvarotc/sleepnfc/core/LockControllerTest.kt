@@ -404,4 +404,80 @@ class LockControllerTest {
         run { c.lockFromApp() }
         assertFalse(store.snapshot.repairAllowed)
     }
+
+    // --- sessions ---
+
+    @Test fun cardUnlockRecordsACardSession() {
+        ready()
+        now = 5_000L
+        run { c.tapCard(CARD) }
+        now = 9_000L
+        run { c.tapCard(CARD) }
+        assertEquals(listOf(LockSession(5_000L, 9_000L, LockVia.CARD, DEFAULT_PROFILE_NAME)), store.snapshot.sessions)
+    }
+
+    @Test fun appUnlockRecordsAnAppSessionWithTheLockedProfileName() {
+        ready()
+        val id = (run { c.createProfile("Night") } as Outcome.Success).value
+        run { c.setProfileApps(id, setOf("c.x")) }
+        now = 2_000L
+        run { c.lockFromApp(id) }
+        now = 4_000L
+        run { c.unlockFromApp() }
+        assertEquals(listOf(LockSession(2_000L, 4_000L, LockVia.APP, "Night")), store.snapshot.sessions)
+    }
+
+    @Test fun emergencyCodeUnlockRecordsASessionVia() {
+        ready()
+        now = 2_000L
+        run { c.tapCard(CARD) }
+        now = 3_000L
+        run { c.unlockWithCode(codes[0]) }
+        assertEquals(listOf(LockSession(2_000L, 3_000L, LockVia.CARD, DEFAULT_PROFILE_NAME)), store.snapshot.sessions)
+    }
+
+    @Test fun codeWhileUnlockedRecordsNothing() {
+        ready()
+        run { c.unlockWithCode(codes[0]) }
+        assertTrue(store.snapshot.sessions.isEmpty())
+    }
+
+    @Test fun partialUnlockStillRecordsASession() {
+        ready()
+        run { c.lockFromApp() }
+        enforcer.failing = setOf("a.insta")
+        now = 7_000L
+        run { c.unlockFromApp() }
+        assertEquals(1, store.snapshot.sessions.size)
+    }
+
+    @Test fun refusedUnlockRecordsNothing() {
+        ready()
+        run { c.tapCard(CARD) }
+        enforcer.failing = setOf("a.insta", "b.tiktok")
+        run { c.tapCard(CARD) }
+        run { c.unlockWithCode(codes[0]) }
+        assertTrue(store.snapshot.sessions.isEmpty())
+    }
+
+    @Test fun legacyLockWithoutTimestampRecordsNothing() {
+        ready()
+        run { c.lockFromApp() }
+        store.snapshot = store.snapshot.copy(lockedAtMillis = null)
+        run { c.unlockFromApp() }
+        assertTrue(store.snapshot.sessions.isEmpty())
+    }
+
+    @Test fun sessionsAccumulateAndAreCapped() {
+        ready()
+        repeat(LockController.MAX_SESSIONS + 5) { i ->
+            now = i * 10L
+            run { c.lockFromApp() }
+            now = i * 10L + 5
+            run { c.unlockFromApp() }
+        }
+        val list = store.snapshot.sessions
+        assertEquals(LockController.MAX_SESSIONS, list.size)
+        assertEquals((LockController.MAX_SESSIONS + 4) * 10L, list.last().startMillis)
+    }
 }

@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.alvarotc.sleepnfc.core.HashedSecret
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.ProfileCodec
+import com.alvarotc.sleepnfc.core.SessionCodec
 import com.alvarotc.sleepnfc.core.Snapshot
 import com.alvarotc.sleepnfc.core.StateStore
 import kotlinx.coroutines.flow.first
@@ -36,6 +37,7 @@ class DataStoreStateStore(context: Context) : StateStore {
             hardening = p[HARDENING] ?: false,
             repairAllowed = p[REPAIR] ?: false,
             failedPackages = (p[FAILED] ?: emptySet()).sorted(),
+            sessions = SessionCodec.decode(p[SESSIONS]),
         )
     }
 
@@ -54,6 +56,7 @@ class DataStoreStateStore(context: Context) : StateStore {
             p[HARDENING] = snapshot.hardening
             p[REPAIR] = snapshot.repairAllowed
             p[FAILED] = snapshot.failedPackages.toSet()
+            p[SESSIONS] = SessionCodec.encode(snapshot.sessions)
         }
     }
 
@@ -70,6 +73,7 @@ class DataStoreStateStore(context: Context) : StateStore {
         val CODES = stringSetPreferencesKey("code_hashes")
         val HARDENING = booleanPreferencesKey("hardening")
         val REPAIR = booleanPreferencesKey("repair_allowed")
+        val SESSIONS = stringPreferencesKey("sessions")
         val FAILED = stringSetPreferencesKey("failed_packages")
     }
 }
