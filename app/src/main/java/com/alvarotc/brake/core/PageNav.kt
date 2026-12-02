@@ -7,7 +7,7 @@ enum class NavDirection { FORWARD, BACK, NONE }
 enum class AppPage { LOADING, TUTORIAL, SETUP, CONNECT, READY }
 
 /** Pages pushed over the Settings tab. */
-enum class SubPage(val depth: Int) { ROOT(0), PROFILES(1), ALWAYS(1), PICKER(2) }
+enum class SubPage(val depth: Int) { ROOT(0), PROFILES(1), ALWAYS(1), HELP(1), ABOUT(1), PICKER(2), LICENSES(2) }
 
 object PageNav {
     /** Connect is always pushed over what is under it and popped back. The first page after loading just fades in. */
@@ -28,7 +28,8 @@ object PageNav {
     /** Where Back goes from a Settings sub-page. Null at the root. */
     fun parent(page: SubPage): SubPage? = when (page) {
         SubPage.ROOT -> null
-        SubPage.PROFILES, SubPage.ALWAYS -> SubPage.ROOT
+        SubPage.PROFILES, SubPage.ALWAYS, SubPage.HELP, SubPage.ABOUT -> SubPage.ROOT
+        SubPage.LICENSES -> SubPage.ABOUT
         SubPage.PICKER -> SubPage.PROFILES
     }
 

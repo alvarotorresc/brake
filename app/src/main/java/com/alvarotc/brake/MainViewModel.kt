@@ -119,6 +119,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setHapticsEnabled(enabled: Boolean) = feedback.setHaptics(enabled)
 
+    /** "Replay tutorial" in Help: the stored flag goes back to false, so whoever shows the tutorial shows it again. */
+    fun replayTutorial() {
+        viewModelScope.launch { app.tutorial.setSeen(false) }
+    }
+
     /** One-shot messages for the toast host. Unlike state they do not come back after a rotation. */
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
     val messages: Flow<UiMessage> = _messages.receiveAsFlow()
@@ -598,6 +603,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (outcome is Outcome.Denied && FeedbackEvents.forDenial(outcome.reason) == FeedbackEvent.KEY_REJECTED) {
             feedback.play(FeedbackEvent.KEY_REJECTED)
         }
+    }
+
+    /** A toast raised by the UI itself (for example "Version copied"). */
+    fun showMessage(message: UiMessage) {
+        _messages.trySend(message)
     }
 
     /** Shows [notice] where it belongs: a toast event, or state for the inline blocks. */

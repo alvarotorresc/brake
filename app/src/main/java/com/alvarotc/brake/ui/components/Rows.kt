@@ -68,6 +68,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import com.alvarotc.brake.help.Concept
+import com.alvarotc.brake.help.InfoButton
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeColors
 import com.alvarotc.brake.ui.theme.BrakeType
@@ -90,9 +92,17 @@ fun BrakeGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
     Column(modifier.fillMaxWidth().brakePanelSurface(), content = content)
 }
 
+/** Group heading. With [info] it carries the "?" of that concept; the row is then 40 dp tall (48 wide target). */
 @Composable
-fun GroupLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(start = Space.xs, bottom = Space.s), color = Brake.colors.muted, style = BrakeType.label)
+fun GroupLabel(text: String, modifier: Modifier = Modifier, info: Concept? = null) {
+    if (info == null) {
+        Text(text, modifier.padding(start = Space.xs, bottom = Space.s), color = Brake.colors.muted, style = BrakeType.label)
+    } else {
+        Row(modifier.padding(start = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, color = Brake.colors.muted, style = BrakeType.label)
+            InfoButton(info, height = 40.dp)
+        }
+    }
 }
 
 /** What a switch inside a [SettingRow] tells its row, so the whole row is the tap target. */
@@ -104,6 +114,8 @@ private val LocalRowToggle = staticCompositionLocalOf<MutableState<ToggleSpec?>?
 /**
  * One list row, 56 dp minimum. Pass [onClick] to make it a button. A [BrakeSwitch] in [trailing] makes
  * the whole row toggle. Pressed rows take the raised surface for 100 ms.
+ * [info] adds the "?" of a concept beside the title. The row's touch layer then sits behind the content, so the
+ * "?" is its own control and not a button inside a button.
  */
 @Composable
 fun SettingRow(
@@ -115,6 +127,7 @@ fun SettingRow(
     value: String? = null,
     chevron: Boolean = false,
     titleColor: Color? = null,
+    info: Concept? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
 ) {
     val c = Brake.colors
@@ -136,24 +149,48 @@ fun SettingRow(
         )
         else -> Modifier
     }
+    val frame = Modifier
+        .fillMaxWidth()
+        .background(tint)
+        .then(if (focused) Modifier.border(3.dp, c.mark, RowShape) else Modifier)
+    val look = Modifier
+        .defaultMinSize(minHeight = Touch.row)
+        .alpha(if (enabled) 1f else 0.5f)
+    val rowContent: @Composable RowScope.() -> Unit = {
+        if (info != null) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title, Modifier.weight(1f, fill = false).clearAndSetSemantics {}, color = titleColor ?: c.text, style = BrakeType.row,
+                )
+                InfoButton(info)
+            }
+        } else {
+            Text(title, Modifier.weight(1f), color = titleColor ?: c.text, style = BrakeType.row)
+        }
+        if (value != null) Text(value, color = c.text, style = BrakeType.value)
+        CompositionLocalProvider(LocalRowToggle provides toggle) { trailing?.invoke(this) }
+        if (chevron) PhIcon(Ph.CaretRight, c.muted, 20.dp)
+    }
     Column(modifier.fillMaxWidth()) {
         if (divider) BrakeDivider()
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(tint)
-                .then(if (focused) Modifier.border(3.dp, c.mark, RowShape) else Modifier)
-                .then(action)
-                .defaultMinSize(minHeight = Touch.row)
-                .alpha(if (enabled) 1f else 0.5f)
-                .padding(horizontal = Space.l, vertical = Space.s),
-            horizontalArrangement = Arrangement.spacedBy(Space.m),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, Modifier.weight(1f), color = titleColor ?: c.text, style = BrakeType.row)
-            if (value != null) Text(value, color = c.text, style = BrakeType.value)
-            CompositionLocalProvider(LocalRowToggle provides toggle) { trailing?.invoke(this) }
-            if (chevron) PhIcon(Ph.CaretRight, c.muted, 20.dp)
+        if (info == null) {
+            Row(
+                frame.then(action).then(look).padding(horizontal = Space.l, vertical = Space.s),
+                horizontalArrangement = Arrangement.spacedBy(Space.m),
+                verticalAlignment = Alignment.CenterVertically,
+                content = rowContent,
+            )
+        } else {
+            Box(frame.then(look)) {
+                Box(Modifier.matchParentSize().then(action).semantics { contentDescription = title })
+                // 4 dp padding so the 48 dp "?" keeps the row at 56 dp.
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs),
+                    horizontalArrangement = Arrangement.spacedBy(Space.m),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = rowContent,
+                )
+            }
         }
     }
 }

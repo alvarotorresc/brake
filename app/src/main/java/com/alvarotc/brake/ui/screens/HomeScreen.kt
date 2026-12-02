@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
+import com.alvarotc.brake.help.Concept
+import com.alvarotc.brake.help.InfoButton
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -114,22 +117,25 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
             ) {
                 AnimatedContent(ls, transitionSpec = fadeSwap(), label = "head") { s ->
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.Start) {
-                        StatusPill(
-                            when (s) {
-                                LockState.UNLOCKED -> PillKind.Unlocked
-                                LockState.LOCKED_APP -> PillKind.LockedApp
-                                LockState.LOCKED_NFC -> PillKind.LockedCard
-                            },
-                            if (pausedUntil != null) "Paused" else when (s) {
-                                LockState.UNLOCKED -> "Unlocked"
-                                LockState.LOCKED_APP -> when (snap.lockOrigin) {
-                                    LockOrigin.SCHEDULE -> "Scheduled lock"
-                                    LockOrigin.DURATION -> "Timed lock"
-                                    LockOrigin.MANUAL -> "Locked from app"
-                                }
-                                LockState.LOCKED_NFC -> "Locked by card"
-                            },
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StatusPill(
+                                when (s) {
+                                    LockState.UNLOCKED -> PillKind.Unlocked
+                                    LockState.LOCKED_APP -> PillKind.LockedApp
+                                    LockState.LOCKED_NFC -> PillKind.LockedCard
+                                },
+                                if (pausedUntil != null) "Paused" else when (s) {
+                                    LockState.UNLOCKED -> "Unlocked"
+                                    LockState.LOCKED_APP -> when (snap.lockOrigin) {
+                                        LockOrigin.SCHEDULE -> "Scheduled lock"
+                                        LockOrigin.DURATION -> "Timed lock"
+                                        LockOrigin.MANUAL -> "Locked from app"
+                                    }
+                                    LockState.LOCKED_NFC -> "Locked by card"
+                                },
+                            )
+                            if (s != LockState.UNLOCKED) InfoButton(Concept.LOCK_TYPES, Modifier.padding(start = 4.dp).offset(y = (-2).dp), height = 32.dp)
+                        }
                         Text(
                             if (pausedUntil != null) "Back in a moment." else when (s) {
                                 LockState.UNLOCKED -> "Ready when you are."

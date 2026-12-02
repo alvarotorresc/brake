@@ -12,6 +12,13 @@ class PageNavTest {
         assertEquals(NavDirection.BACK, PageNav.direction(SubPage.ALWAYS, SubPage.ROOT))
     }
 
+    @Test fun helpAndAboutAreSettingsSubPages() {
+        assertEquals(NavDirection.FORWARD, PageNav.direction(SubPage.ROOT, SubPage.HELP))
+        assertEquals(NavDirection.FORWARD, PageNav.direction(SubPage.ABOUT, SubPage.LICENSES))
+        assertEquals(SubPage.ROOT, PageNav.parent(SubPage.HELP))
+        assertEquals(SubPage.ABOUT, PageNav.parent(SubPage.LICENSES))
+    }
+
     @Test fun siblingsAndSamePageJustFade() {
         assertEquals(NavDirection.NONE, PageNav.direction(SubPage.PROFILES, SubPage.ALWAYS))
         assertEquals(NavDirection.NONE, PageNav.direction(SubPage.ROOT, SubPage.ROOT))
