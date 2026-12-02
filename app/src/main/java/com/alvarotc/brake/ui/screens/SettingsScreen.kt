@@ -17,7 +17,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.BuildConfig
 import com.alvarotc.brake.MainViewModel
+import com.alvarotc.brake.about.AppVersion
+import com.alvarotc.brake.help.Concept
+import com.alvarotc.brake.help.Explainers
 import com.alvarotc.brake.Pending
 import com.alvarotc.brake.UiState
 import com.alvarotc.brake.core.ErrorScope
@@ -54,6 +58,8 @@ fun SettingsScreen(
     onOpenConnect: () -> Unit,
     onOpenStrict: () -> Unit = {},
     onOpenAlways: () -> Unit = {},
+    onOpenHelp: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = Brake.colors
@@ -73,9 +79,12 @@ fun SettingsScreen(
             if (locked) Text("Locked. Most settings are off until you unlock.", color = c.muted, style = BrakeType.bodySmall)
 
             Section("Blocking") {
-                SettingRow("Profiles", onClick = onOpenProfiles, value = "$n ${if (n == 1) "profile" else "profiles"}", chevron = true)
                 SettingRow(
-                    "Always blocked", onClick = onOpenAlways, divider = true, chevron = true,
+                    "Profiles", onClick = onOpenProfiles, value = "$n ${if (n == 1) "profile" else "profiles"}", chevron = true,
+                    info = Concept.PROFILES,
+                )
+                SettingRow(
+                    "Always blocked", onClick = onOpenAlways, divider = true, chevron = true, info = Concept.ALWAYS,
                     value = (snap.alwaysSections.size + snap.alwaysDomains.size).let { if (it == 0) "Off" else "$it" },
                 )
             }
@@ -83,7 +92,7 @@ fun SettingsScreen(
             Section("Sections and websites") {
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
-                SettingRow("Accessibility service", trailing = {
+                SettingRow("Accessibility service", info = Concept.A11Y, trailing = {
                     StatusPill(if (state.guardOn) PillKind.Ok else PillKind.Off, if (state.guardOn) "On" else "Off")
                 })
                 if (!state.guardOn) {
@@ -108,10 +117,13 @@ fun SettingsScreen(
                         onClick = { vm.setPending(Pending.PAIR) }, enabled = !locked, chevron = true, divider = true,
                     )
                 } else {
-                    SettingRow("Replace card", onClick = { vm.setPending(Pending.AUTHORIZE_REPAIR) }, enabled = !locked, chevron = true, divider = true)
+                    SettingRow(
+                        "Replace card", onClick = { vm.setPending(Pending.AUTHORIZE_REPAIR) }, enabled = !locked, chevron = true, divider = true,
+                        info = Concept.REPLACE,
+                    )
                     SettingRow(
                         "New emergency codes", onClick = { vm.setPending(Pending.REGENERATE) },
-                        value = "${snap.codes.size} left", chevron = true, divider = true,
+                        value = "${snap.codes.size} left", chevron = true, divider = true, info = Concept.CODES,
                     )
                 }
             }
@@ -126,18 +138,15 @@ fun SettingsScreen(
             val strictUntil = snap.strictUntilMillis?.takeIf { it > System.currentTimeMillis() }
             Section("Strict mode") {
                 SettingRow(
-                    "Strict mode", onClick = onOpenStrict, chevron = true,
+                    "Strict mode", onClick = onOpenStrict, chevron = true, info = Concept.STRICT,
                     value = strictUntil?.let { "Until ${StatsFormat.dateTime(it, java.time.ZoneId.systemDefault())}" } ?: "Off",
                 )
             }
-            Text(
-                "While it's on, emergency codes won't unlock the phone. Your card still does, and it can't be turned off early.",
-                color = c.muted, style = BrakeType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
-            )
+            HelperLine(Concept.STRICT)
             Section("While locked") {
                 val context = LocalContext.current
                 val openAccess = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
-                SettingRow("Turn on Do Not Disturb while locked", trailing = {
+                SettingRow("Turn on Do Not Disturb while locked", info = Concept.DND, trailing = {
                     BrakeSwitch(
                         state.dndWhileLocked,
                         { on ->
@@ -152,6 +161,7 @@ fun SettingsScreen(
                     value = if (state.dndAccess) "Allowed" else "Not allowed",
                 )
             }
+            HelperLine(Concept.DND)
             if (state.dndWhileLocked && !state.dndAccess) {
                 Text(
                     "Allow Brake under Do Not Disturb access. It starts working the next time you lock.",
@@ -160,7 +170,7 @@ fun SettingsScreen(
             }
 
             Section("Protection") {
-                SettingRow("Harden", trailing = {
+                SettingRow("Harden", info = Concept.HARDEN, trailing = {
                     BrakeSwitch(snap.hardening, vm::setHardening, enabled = !locked && owner, label = "Harden")
                 })
                 if (owner) {
@@ -206,7 +216,7 @@ fun SettingsScreen(
 
             Section("Connection") {
                 val ownAdb = state.mode == Mode.OWN_ADB
-                SettingRow("Mode", value = when (state.mode) {
+                SettingRow("Mode", info = Concept.CONNECTION, value = when (state.mode) {
                     Mode.DEVICE_OWNER -> "Device owner"
                     Mode.OWN_ADB -> "Own connection"
                     Mode.SHIZUKU -> "Shizuku"
@@ -250,6 +260,15 @@ fun SettingsScreen(
                     Text(GRANT_COMMAND, color = c.text, style = BrakeType.code, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
+
+            Section("Help") {
+                SettingRow("Help", onClick = onOpenHelp, chevron = true)
+                SettingRow("Replay tutorial", onClick = vm::replayTutorial, chevron = true, divider = true)
+            }
+
+            Section("About") {
+                SettingRow("About Brake", onClick = onOpenAbout, chevron = true, value = AppVersion.format(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
+            }
         }
     }
 }
@@ -260,4 +279,11 @@ private fun Section(label: String, content: @Composable androidx.compose.foundat
         GroupLabel(label)
         BrakeGroup(content = content)
     }
+}
+
+/** One muted line under a switch: what it changes and what it costs. The wording is the explainer's helper line. */
+@Composable
+private fun HelperLine(concept: Concept) {
+    val text = Explainers.of(concept).helper ?: return
+    Text(text, color = Brake.colors.muted, style = BrakeType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
 }

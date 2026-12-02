@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.MainViewModel
 import com.alvarotc.brake.UiState
 import com.alvarotc.brake.core.ScheduleFormat
+import com.alvarotc.brake.help.Concept
 import com.alvarotc.brake.core.isLocked
 import com.alvarotc.brake.ui.components.AppTile
 import com.alvarotc.brake.ui.components.PillKind
@@ -95,14 +96,14 @@ fun AppPickerScreen(
                     if (locked) Text("Locked. Profiles can't change until you unlock.", color = c.muted, style = BrakeType.bodySmall)
                     BrakeGroup {
                         SettingRow("Name", onClick = onRename, enabled = !locked, value = profile.name, chevron = true)
-                        SettingRow("Card locks this profile", divider = true, trailing = {
+                        SettingRow("Card locks this profile", divider = true, info = Concept.PROFILES, trailing = {
                             BrakeSwitch(isDefault, { if (it) vm.setDefaultProfile(profile.id) }, enabled = !locked && !isDefault, label = "Card locks this profile")
                         })
                         SettingRow(
                             "Schedule", onClick = onSchedule, enabled = !locked, divider = true, chevron = true,
                             value = profile.schedule?.let(ScheduleFormat::summary) ?: "Off",
                         )
-                        SettingRow("Allow a 5-minute pause", divider = true, trailing = {
+                        SettingRow("Allow a 5-minute pause", divider = true, info = Concept.PAUSE, trailing = {
                             BrakeSwitch(profile.pauseAllowed, { vm.setPauseAllowed(profile.id, it) }, enabled = !locked, label = "Allow a 5-minute pause")
                         })
                         SettingRow(

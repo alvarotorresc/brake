@@ -28,6 +28,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.core.Messages
+import com.alvarotc.brake.help.Concept
+import com.alvarotc.brake.help.ExplainerSheetContent
+import com.alvarotc.brake.help.LocalExplainer
 import com.alvarotc.brake.core.ProfileRules
 import com.alvarotc.brake.ui.components.BrakeToastHost
 import com.alvarotc.brake.ui.components.ToastHostState
@@ -61,7 +64,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.alvarotc.brake.ui.screens.CodeEntrySheetContent
 import com.alvarotc.brake.ui.screens.ConnectScreen
 import com.alvarotc.brake.ui.screens.EmergencyCodesSheetContent
+import com.alvarotc.brake.ui.screens.AboutScreen
+import com.alvarotc.brake.ui.screens.HelpScreen
 import com.alvarotc.brake.ui.screens.HomeScreen
+import com.alvarotc.brake.ui.screens.LicensesScreen
 import com.alvarotc.brake.ui.screens.PairCardSheetContent
 import com.alvarotc.brake.ui.screens.SettingsScreen
 import com.alvarotc.brake.ui.screens.SetupScreen
@@ -79,6 +85,7 @@ private sealed interface SheetItem {
     data object CustomDuration : SheetItem
     data object Strict : SheetItem
     data class Schedule(val profileId: String) : SheetItem
+    data class Explainer(val concept: Concept) : SheetItem
 }
 
 @Composable
@@ -133,6 +140,12 @@ private fun ReadyScreen(
     var customDuration by rememberSaveable { mutableStateOf(false) }
     var strictSheet by rememberSaveable { mutableStateOf(false) }
     var scheduleFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var explainer by rememberSaveable { mutableStateOf<Concept?>(null) }
+    var helpPage by rememberSaveable { mutableStateOf(false) }
+    var helpFocus by rememberSaveable { mutableStateOf<Concept?>(null) }
+    var aboutPage by rememberSaveable { mutableStateOf(false) }
+    var licensesPage by rememberSaveable { mutableStateOf(false) }
+    val explain = remember { { concept: Concept -> explainer = concept } }
 
     val tone = lockVisual(state.snapshot.state).flood
     val flood = rememberFloodProgress(tone)
@@ -147,16 +160,22 @@ private fun ReadyScreen(
         ?: if (customDuration) SheetItem.CustomDuration else null
         ?: if (strictSheet) SheetItem.Strict else null
         ?: if (codeEntry) SheetItem.CodeEntry else null
+        ?: explainer?.let { SheetItem.Explainer(it) }
 
     FloodBackground(tone, flood)
 
     // Roles move with the flood, so text and surfaces never sit in the wrong palette while it rises or recedes.
     val colors = lerpColors(base, FloodBrakeColors, flood.value)
-    CompositionLocalProvider(LocalBrakeColors provides colors) {
+    CompositionLocalProvider(LocalBrakeColors provides colors, LocalExplainer provides explain) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 val editing = editingProfile
                 when {
+                    helpPage -> HelpScreen(
+                        helpFocus, onBack = { helpPage = false; helpFocus = null }, onReplayTutorial = vm::replayTutorial,
+                    )
+                    tab == Tab.Settings && licensesPage -> LicensesScreen(onBack = { licensesPage = false })
+                    tab == Tab.Settings && aboutPage -> AboutScreen(vm, onBack = { aboutPage = false }, onOpenLicenses = { licensesPage = true })
                     tab == Tab.Settings && editing != null -> AppPickerScreen(
                         state, vm, editing, onBack = { editingProfile = null },
                         onRename = { nameFor = editing }, onDelete = { deleteFor = editing },
@@ -177,13 +196,15 @@ private fun ReadyScreen(
                                 onOpenCodeEntry = { codeEntry = true },
                                 onOpenConnect = onConnect,
                                 onOpenStrict = { strictSheet = true },
+                                onOpenHelp = { helpPage = true },
+                                onOpenAbout = { aboutPage = true },
                             )
                         }
                     }
                 }
             }
             BottomNav(
-                tab, { tab = it; profilesPage = false; alwaysPage = false; editingProfile = null }, flood,
+                tab, { tab = it; profilesPage = false; alwaysPage = false; editingProfile = null; helpPage = false; helpFocus = null; aboutPage = false; licensesPage = false }, flood,
                 Modifier.navigationBarsPadding().onSizeChanged { navHeightPx = it.height },
             )
         }
@@ -210,6 +231,7 @@ private fun ReadyScreen(
             SheetItem.CustomDuration -> ({ customDuration = false })
             SheetItem.Strict -> ({ strictSheet = false })
             is SheetItem.Schedule -> ({ scheduleFor = null })
+            is SheetItem.Explainer -> ({ explainer = null })
         },
     ) { item ->
         when (item) {
@@ -251,6 +273,11 @@ private fun ReadyScreen(
                 vm.setStrict(ms)
                 strictSheet = false
             }
+            is SheetItem.Explainer -> ExplainerSheetContent(
+                item.concept,
+                onGotIt = { explainer = null },
+                onOpenHelp = { explainer = null; helpFocus = item.concept; helpPage = true },
+            )
             is SheetItem.Schedule -> {
                 val profile = state.snapshot.profile(item.profileId)
                 ScheduleSheetContent(

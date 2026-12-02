@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.MainViewModel
 import com.alvarotc.brake.UiState
 import com.alvarotc.brake.core.DomainList
+import com.alvarotc.brake.help.Concept
+import com.alvarotc.brake.help.Explainers
 import com.alvarotc.brake.core.Profile
 import com.alvarotc.brake.core.Section
 import com.alvarotc.brake.core.SectionTable
@@ -35,11 +37,18 @@ import com.alvarotc.brake.ui.components.BrakeSwitch
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
 
+/** One muted line under a group: what it needs or costs, from the explainer table. */
+@Composable
+private fun HelperText(concept: Concept) {
+    val text = Explainers.of(concept).helper ?: return
+    Text(text, Modifier.padding(start = 4.dp, top = 6.dp), color = Brake.colors.muted, style = BrakeType.bodySmall)
+}
+
 /** One switch per in-app section. [onChange] gets the whole new set. */
 @Composable
 fun SectionsGroup(sections: Set<Section>, enabled: Boolean, onChange: (Set<Section>) -> Unit) {
     Column {
-        GroupLabel("Sections")
+        GroupLabel("Sections", info = Concept.SECTIONS)
         BrakeGroup {
             Section.entries.forEachIndexed { i, section ->
                 val label = SectionTable.label(section)
@@ -48,6 +57,7 @@ fun SectionsGroup(sections: Set<Section>, enabled: Boolean, onChange: (Set<Secti
                 })
             }
         }
+        HelperText(Concept.SECTIONS)
     }
 }
 
@@ -68,7 +78,7 @@ fun WebsitesGroup(domains: Set<String>, enabled: Boolean, onChange: (Set<String>
         }
     }
     Column {
-        GroupLabel("Websites")
+        GroupLabel("Websites", info = Concept.WEBSITES)
         BrakeGroup {
             domains.sorted().forEachIndexed { i, domain ->
                 SettingRow(domain, onClick = { onChange(domains - domain) }, enabled = enabled, divider = i > 0, trailing = {
@@ -91,6 +101,7 @@ fun WebsitesGroup(domains: Set<String>, enabled: Boolean, onChange: (Set<String>
         } else if (domains.isEmpty()) {
             Text("No websites blocked.", Modifier.padding(start = 4.dp, top = 6.dp), color = c.muted, style = BrakeType.bodySmall)
         }
+        HelperText(Concept.WEBSITES)
     }
 }
 
