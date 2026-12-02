@@ -28,7 +28,7 @@ class QuickLockWidget : AppWidgetProvider() {
         QuickSurfaces.scope.launch {
             try {
                 val snapshot = (context.applicationContext as SleepApp).controller.snapshot()
-                QuickSurfaces.remember(snapshot.state)
+                QuickSurfaces.remember(snapshot)
                 QuickSurfaces.updateWidgets(context, manager, ids, snapshot)
             } finally {
                 pending.finish()

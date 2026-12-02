@@ -1,5 +1,7 @@
 package com.alvarotc.sleepnfc.core
 
+import java.time.ZoneId
+
 /** What a tap on a quick-lock surface (tile or widget button) does. */
 enum class QuickAction { LOCK, UNLOCK, OPEN_APP }
 
@@ -25,17 +27,30 @@ object QuickLock {
         LockState.LOCKED_NFC -> "Locked by card"
     }
 
-    fun tile(state: LockState) = TileModel(
-        active = state.isLocked,
-        subtitle = label(state),
-        action = when (state) {
-            LockState.UNLOCKED -> QuickAction.LOCK
-            LockState.LOCKED_APP -> QuickAction.UNLOCK
-            LockState.LOCKED_NFC -> QuickAction.OPEN_APP
-        },
-    )
+    /** End of a timed or scheduled app lock that is still running; the app button cannot end it, so neither can a tap here. */
+    fun timedEnd(state: LockState, endsAtMillis: Long?, nowMillis: Long): Long? =
+        endsAtMillis?.takeIf { state == LockState.LOCKED_APP && it > nowMillis }
 
-    fun widget(s: Snapshot): WidgetModel = when (s.state) {
+    fun tile(
+        state: LockState,
+        endsAtMillis: Long? = null,
+        nowMillis: Long = 0L,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): TileModel {
+        val end = timedEnd(state, endsAtMillis, nowMillis)
+        return TileModel(
+            active = state.isLocked,
+            subtitle = if (end != null) "Until ${StatsFormat.until(end, nowMillis, zone)}" else label(state),
+            action = when {
+                end != null -> QuickAction.OPEN_APP
+                state == LockState.UNLOCKED -> QuickAction.LOCK
+                state == LockState.LOCKED_APP -> QuickAction.UNLOCK
+                else -> QuickAction.OPEN_APP
+            },
+        )
+    }
+
+    fun widget(s: Snapshot, nowMillis: Long = 0L, zone: ZoneId = ZoneId.systemDefault()): WidgetModel = when (s.state) {
         LockState.UNLOCKED -> WidgetModel(
             locked = false,
             title = label(s.state),
@@ -45,13 +60,22 @@ object QuickLock {
             button = QuickAction.LOCK,
             buttonLabel = "Lock now",
         )
-        LockState.LOCKED_APP -> lockedWidget(s, hint = null, button = QuickAction.UNLOCK, buttonLabel = "Unlock")
+        LockState.LOCKED_APP -> {
+            val end = timedEnd(s.state, s.lockEndsAtMillis, nowMillis)
+            if (end != null) {
+                lockedWidget(s, hint = "Until ${StatsFormat.until(end, nowMillis, zone)}", button = null, buttonLabel = null, title = "Timed lock")
+            } else {
+                lockedWidget(s, hint = null, button = QuickAction.UNLOCK, buttonLabel = "Unlock")
+            }
+        }
         LockState.LOCKED_NFC -> lockedWidget(s, hint = "Tap your card to unlock", button = null, buttonLabel = null)
     }
 
-    private fun lockedWidget(s: Snapshot, hint: String?, button: QuickAction?, buttonLabel: String?) = WidgetModel(
+    private fun lockedWidget(
+        s: Snapshot, hint: String?, button: QuickAction?, buttonLabel: String?, title: String = label(s.state),
+    ) = WidgetModel(
         locked = true,
-        title = label(s.state),
+        title = title,
         profile = s.activeProfile.name,
         timerStartMillis = s.lockedAtMillis,
         hint = hint,
@@ -74,7 +98,9 @@ object QuickLock {
                 else -> "Locked, but $apps could not be paused."
             }
         }
+        is Outcome.NeedsConfirmation -> "Only your card can end this lock early."
         is Outcome.Denied -> when (outcome.reason) {
+            Reason.TIMED_LOCK -> "This lock ends on its own. Open the app to see when."
             Reason.EMPTY_LIST -> "Pick apps to block first."
             Reason.NEEDS_CARD_OR_CODE -> "Locked by card. Tap your card to unlock."
             Reason.UNLOCK_FAILED -> "Could not unlock. Still locked, try again."

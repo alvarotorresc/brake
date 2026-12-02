@@ -18,7 +18,7 @@ class QuickLockTileService : TileService() {
         render()
         // The process may be cold: load the persisted state, then draw it.
         QuickSurfaces.scope.launch {
-            QuickSurfaces.remember((application as SleepApp).controller.snapshot().state)
+            QuickSurfaces.remember((application as SleepApp).controller.snapshot())
             QuickSurfaces.post { if (visible === this@QuickLockTileService) render() }
         }
     }
@@ -28,7 +28,7 @@ class QuickLockTileService : TileService() {
     }
 
     override fun onClick() {
-        when (val action = QuickLock.tile(QuickSurfaces.lastState).action) {
+        when (val action = QuickLock.tile(QuickSurfaces.lastState, QuickSurfaces.lastEndsAt, System.currentTimeMillis()).action) {
             QuickAction.OPEN_APP -> openApp()
             else -> QuickSurfaces.run(this, action)
         }
@@ -37,7 +37,7 @@ class QuickLockTileService : TileService() {
 
     fun render() {
         val tile = qsTile ?: return
-        val model = QuickLock.tile(QuickSurfaces.lastState)
+        val model = QuickLock.tile(QuickSurfaces.lastState, QuickSurfaces.lastEndsAt, System.currentTimeMillis())
         tile.label = getString(R.string.app_name)
         tile.subtitle = if (QuickSurfaces.busy) getString(R.string.quick_tile_working) else model.subtitle
         tile.state = when {

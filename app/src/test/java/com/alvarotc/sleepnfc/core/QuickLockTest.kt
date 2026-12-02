@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneOffset
 
 class QuickLockTest {
     private val night = Profile("night", "Night")
@@ -126,5 +127,51 @@ class QuickLockTest {
 
     @Test fun unexpectedErrorsDoNotLeakDetails() {
         assertEquals("Something went wrong. Nothing changed.", QuickLock.failure(IllegalStateException("boom")))
+    }
+
+    // 2024-01-01 22:00 UTC; the lock ends at 23:40 the same day.
+    private val now = 1_704_146_400_000L
+    private val ends = now + 100 * 60_000L
+    private val utc = ZoneOffset.UTC
+
+    @Test fun tileOpensAppForTimedLock() {
+        val t = QuickLock.tile(LockState.LOCKED_APP, ends, now, utc)
+        assertEquals(QuickAction.OPEN_APP, t.action)
+        assertTrue(t.active)
+        assertEquals("Until 23:40", t.subtitle)
+    }
+
+    @Test fun tileUnlocksAppLockWhoseTimeIsUp() {
+        val t = QuickLock.tile(LockState.LOCKED_APP, now - 1, now, utc)
+        assertEquals(QuickAction.UNLOCK, t.action)
+        assertEquals("Locked from app", t.subtitle)
+    }
+
+    @Test fun tileTimedLockOnAnotherDayShowsDate() {
+        val t = QuickLock.tile(LockState.LOCKED_APP, now + 24 * 3_600_000L, now, utc)
+        assertEquals("Until Tue 2 Jan, 22:00", t.subtitle)
+    }
+
+    @Test fun widgetTimedLockHasNoUnlockButton() {
+        val w = QuickLock.widget(base.copy(state = LockState.LOCKED_APP, lockedAtMillis = now, lockEndsAtMillis = ends), now, utc)
+        assertTrue(w.locked)
+        assertEquals("Timed lock", w.title)
+        assertEquals("Until 23:40", w.hint)
+        assertNull(w.button)
+        assertNull(w.buttonLabel)
+        assertEquals(now, w.timerStartMillis)
+    }
+
+    @Test fun widgetKeepsUnlockWhenTimeIsUp() {
+        val w = QuickLock.widget(base.copy(state = LockState.LOCKED_APP, lockEndsAtMillis = now - 1), now, utc)
+        assertEquals(QuickAction.UNLOCK, w.button)
+    }
+
+    @Test fun timedLockRefusalIsExplained() {
+        assertEquals(
+            "This lock ends on its own. Open the app to see when.",
+            QuickLock.message(Outcome.Denied(Reason.TIMED_LOCK, 5_000L)),
+        )
+        assertEquals("Only your card can end this lock early.", QuickLock.message(Outcome.NeedsConfirmation(5_000L, 9_000L)))
     }
 }

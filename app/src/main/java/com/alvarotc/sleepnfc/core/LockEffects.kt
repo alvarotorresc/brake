@@ -1,5 +1,7 @@
 package com.alvarotc.sleepnfc.core
 
+import java.time.ZoneId
+
 /** Do Not Disturb as SleepNFC sees it: off, the priority-only filter it sets, or anything stricter the user chose. */
 enum class DndFilter { OFF, PRIORITY, OTHER }
 
@@ -27,9 +29,14 @@ object DndPolicy {
 data class LockNotice(val title: String, val text: String, val sinceMillis: Long?) {
     companion object {
         /** Null when nothing is locked. */
-        fun of(s: Snapshot): LockNotice? {
+        fun of(s: Snapshot, nowMillis: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): LockNotice? {
             if (!s.state.isLocked) return null
-            val how = if (s.state == LockState.LOCKED_NFC) "Locked with the card" else "Locked from the app"
+            val end = s.lockEndsAtMillis?.takeIf { s.state == LockState.LOCKED_APP }
+            val how = when {
+                s.state == LockState.LOCKED_NFC -> "Locked with the card"
+                end != null -> "Locked until ${StatsFormat.until(end, nowMillis, zone)}"
+                else -> "Locked from the app"
+            }
             return LockNotice(s.activeProfile.name, how, s.lockedAtMillis)
         }
     }

@@ -32,8 +32,14 @@ object QuickSurfaces {
     var lastState: LockState = LockState.UNLOCKED
         private set
 
-    fun remember(state: LockState) {
-        lastState = state
+    /** End of the running timed lock seen by [refresh], so the tile never offers an unlock the app would refuse. */
+    @Volatile
+    var lastEndsAt: Long? = null
+        private set
+
+    fun remember(snapshot: Snapshot) {
+        lastState = snapshot.state
+        lastEndsAt = snapshot.lockEndsAtMillis
     }
 
     /** A tile or widget lock/unlock is enforcing (Shizuku or ADB can take seconds). */
@@ -42,7 +48,7 @@ object QuickSurfaces {
     /** Called with every saved snapshot (see DataStoreStateStore) and after each quick action. */
     fun refresh(context: Context, snapshot: Snapshot) {
         val app = context.applicationContext
-        lastState = snapshot.state
+        remember(snapshot)
         // A tile that is on screen is already listening, so ask it to redraw; otherwise wake it.
         post { QuickLockTileService.visible?.render() }
         TileService.requestListeningState(app, ComponentName(app, QuickLockTileService::class.java))
@@ -52,7 +58,7 @@ object QuickSurfaces {
     }
 
     fun updateWidgets(context: Context, manager: AppWidgetManager, ids: IntArray, snapshot: Snapshot) {
-        manager.updateAppWidget(ids, QuickWidgetView.build(context, QuickLock.widget(snapshot)))
+        manager.updateAppWidget(ids, QuickWidgetView.build(context, QuickLock.widget(snapshot, System.currentTimeMillis())))
     }
 
     /** Locks the default profile or unlocks an app lock, like the buttons in the app. OPEN_APP is the caller's job. */

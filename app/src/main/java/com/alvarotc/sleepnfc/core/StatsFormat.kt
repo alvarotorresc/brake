@@ -41,6 +41,13 @@ object StatsFormat {
     /** `23:40`. */
     fun clock(millis: Long, zone: ZoneId): String = Instant.ofEpochMilli(millis).atZone(zone).format(this.clock)
 
+    /** When a timed lock ends: `23:40` today, `Thu 5 Mar, 14:20` on another day. */
+    fun until(endMillis: Long, nowMillis: Long, zone: ZoneId): String {
+        val end = Instant.ofEpochMilli(endMillis).atZone(zone)
+        val sameDay = end.toLocalDate() == Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        return if (sameDay) clock(endMillis, zone) else dateTime(endMillis, zone)
+    }
+
     fun streak(days: Int): String = if (days == 1) "1 day" else "$days days"
 
     fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
