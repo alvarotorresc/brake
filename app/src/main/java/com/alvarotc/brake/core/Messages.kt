@@ -121,6 +121,14 @@ object Messages {
         }
     }
 
+    /** The text of a refusal, for a field error that sits under its input instead of floating. */
+    fun reasonText(reason: Reason): String = when (val n = denied(reason)) {
+        is Notice.Toast -> n.message.text
+        is Notice.CodeError -> n.text
+        is Notice.Blocking -> n.error.body
+        else -> ""
+    }
+
     /**
      * The enforcement connection is down. On Home (a lock, unlock or pause) it is an inline block; from anywhere
      * else it is a toast with the retry, so it is never drawn in a screen the user is not looking at.

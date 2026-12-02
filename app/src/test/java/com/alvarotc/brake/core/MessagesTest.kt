@@ -108,6 +108,12 @@ class MessagesTest {
         assertEquals("boom", e.body)
     }
 
+    @Test fun fieldErrorsReadTheSameAsTheirToasts() {
+        assertEquals("Give the profile a name.", Messages.reasonText(Reason.INVALID_NAME))
+        assertEquals("Another profile already has that name.", Messages.reasonText(Reason.NAME_TAKEN))
+        assertEquals("Invalid or already used code.", Messages.reasonText(Reason.WRONG_CODE))
+    }
+
     // --- duration ---
 
     @Test fun accessibilityCanOnlyLengthenAToast() {

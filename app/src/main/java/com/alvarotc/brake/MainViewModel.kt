@@ -6,6 +6,14 @@ import android.nfc.Tag
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.alvarotc.brake.core.AdbOutcome
+import com.alvarotc.brake.core.BlockingError
+import com.alvarotc.brake.core.Done
+import com.alvarotc.brake.core.ErrorScope
+import com.alvarotc.brake.core.MessageAction
+import com.alvarotc.brake.core.Messages
+import com.alvarotc.brake.core.Notice
+import com.alvarotc.brake.core.ProfileRules
+import com.alvarotc.brake.core.UiMessage
 import com.alvarotc.brake.core.EnforcerUnavailableException
 import com.alvarotc.brake.core.LockController
 import com.alvarotc.brake.guard.GuardEnabler
@@ -15,18 +23,19 @@ import com.alvarotc.brake.core.Mode
 import com.alvarotc.brake.core.isLocked
 import com.alvarotc.brake.core.Outcome
 import com.alvarotc.brake.core.Profile
-import com.alvarotc.brake.core.Reason
 import com.alvarotc.brake.core.Schedule
 import com.alvarotc.brake.core.Section
 import com.alvarotc.brake.core.SecretHasher
 import com.alvarotc.brake.core.Snapshot
-import com.alvarotc.brake.core.StatsFormat
 import com.alvarotc.brake.core.TapGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import rikka.shizuku.Shizuku
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,8 +63,12 @@ data class EarlyUnlock(val remainingMillis: Long, val plannedMillis: Long)
 
 data class UiState(
     val adb: AdbUi = AdbUi(),
-    /** The message is a failed lock/unlock that "Try again" can repeat. */
-    val canRetry: Boolean = false,
+    /** A problem that asks for a decision. Drawn inline in its screen until resolved; never a floating message. */
+    val blockingError: BlockingError? = null,
+    /** Settings, Protection: what to do next after the device owner was removed. Gone when Settings is left. */
+    val protectionNote: String? = null,
+    /** Error under the emergency code field. */
+    val codeError: String? = null,
     val loaded: Boolean = false,
     val mode: Mode = Mode.SHIZUKU_NOT_INSTALLED,
     val nfcAvailable: Boolean = true,
@@ -63,7 +76,6 @@ data class UiState(
     val snapshot: Snapshot = Snapshot(),
     val apps: List<AppEntry> = emptyList(),
     val pending: Pending = Pending.NONE,
-    val message: String? = null,
     val newCodes: List<String>? = null,
     /** Profile picked on Home for the next app lock. Null or stale means the default one. */
     val selectedProfileId: String? = null,
@@ -89,6 +101,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
 
+    /** One-shot messages for the toast host. Unlike state they do not come back after a rotation. */
+    private val _messages = Channel<UiMessage>(Channel.BUFFERED)
+    val messages: Flow<UiMessage> = _messages.receiveAsFlow()
+
     private val shizukuListener = object : Shizuku.OnBinderReceivedListener, Shizuku.OnBinderDeadListener,
         Shizuku.OnRequestPermissionResultListener {
         override fun onBinderReceived() = refresh()
@@ -113,7 +129,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         try {
             Shizuku.requestPermission(REQUEST_SHIZUKU)
         } catch (e: Exception) {
-            post("Cannot request Shizuku permission: ${e.message}")
+            emit(Messages.shizukuPermission(e.message))
         }
     }
 
@@ -138,14 +154,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     dndAccess = app.effects.dndAccessGranted(),
                 )
             }
-            var message: String? = null
+            var policyError: Notice? = null
             if (mode.ready) {
                 try {
                     if (mode == Mode.DEVICE_OWNER) app.deviceOwner.protectSelf()
                     // Own ADB connects on demand (a lock/unlock or "Connect now"), never just for opening the app.
                     if (reapply && mode != Mode.OWN_ADB) controller.reapply()
                 } catch (e: Exception) {
-                    message = "Could not apply policies: ${e.message}"
+                    retryAction = { refresh(reapply = true) }
+                    policyError = Messages.policiesFailed(e.message)
                 }
             }
             // Timed locks that came due while the app was closed end now, and the alarm is armed again.
@@ -156,7 +173,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val snap = controller.snapshot()
             // Catches up with changes made while the app was away (access granted, notification allowed).
             app.effects.sync(snap)
-            _ui.update { it.copy(snapshot = snap, apps = apps, message = message ?: it.message) }
+            _ui.update { it.copy(snapshot = snap, apps = apps) }
+            policyError?.let(::emit)
         }
     }
 
@@ -176,14 +194,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val outcome = app.ownAdb.ensureConnected()
             _ui.update { it.copy(adb = adbStatus()) }
-            post(if (outcome == AdbOutcome.Connected) "Connected" else outcome.describe(unlocking = true))
+            if (outcome == AdbOutcome.Connected) {
+                clearBlocking(ErrorScope.CONNECTION)
+                emit(Messages.success(Done.CONNECTED))
+            } else {
+                retryAction = ::connectAdbNow
+                emit(Messages.connectionFailed(outcome.describe(unlocking = true)))
+            }
         }
     }
 
-    /** Pairing finished: pick the new mode and clear stale messages. */
+    /** Pairing finished: pick the new mode and clear stale errors. */
     fun onPaired() {
         refresh()
-        _ui.update { it.copy(message = null, canRetry = false) }
+        _ui.update { it.copy(blockingError = null) }
     }
 
     private fun reloadSnapshot(block: (UiState) -> UiState = { it }) {
@@ -203,19 +227,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun dismissMessage() = _ui.update { it.copy(message = null, canRetry = false) }
-
+    /** Repeats the request that failed last; set by [guarded] and by the connection errors. */
     private var retryAction: (() -> Unit)? = null
 
     fun retry() {
         val action = retryAction ?: return
-        dismissMessage()
+        _ui.update { it.copy(blockingError = null) }
         action()
     }
 
+    /** The toast action was pressed. */
+    fun onMessageAction(action: MessageAction) = when (action) {
+        MessageAction.UNDO -> undoDeleteProfile()
+        MessageAction.TRY_AGAIN -> retry()
+        MessageAction.PAIR_CARD -> setPending(Pending.PAIR)
+    }
+
+    fun clearCodeError() = _ui.update { it.copy(codeError = null) }
+
+    /** Leaving Settings: the note about the removed device owner has been seen. */
+    fun clearProtectionNote() = _ui.update { it.copy(protectionNote = null) }
+
     fun dismissCodes() = _ui.update { it.copy(newCodes = null) }
 
-    fun setPending(p: Pending) = _ui.update { it.copy(pending = p, message = null) }
+    fun setPending(p: Pending) = _ui.update { it.copy(pending = p, blockingError = null) }
 
     fun selectProfile(id: String) = _ui.update { it.copy(selectedProfileId = id) }
 
@@ -225,30 +260,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val current = controller.snapshot().profile(profileId)?.apps ?: emptySet()
             val next = if (checked) current + pkg else current - pkg
-            report(controller.setProfileApps(profileId, next)) { "List updated" }
+            report(controller.setProfileApps(profileId, next)) { Done.LIST_UPDATED }
             reloadSnapshot()
         }
     }
 
     fun setProfileSections(id: String, sections: Set<Section>) = guarded {
-        saved(controller.setProfileSections(id, sections), "Sections updated")
+        saved(controller.setProfileSections(id, sections), Done.SECTIONS_UPDATED)
     }
 
     fun setProfileDomains(id: String, domains: Set<String>) = guarded {
-        saved(controller.setProfileDomains(id, domains), "Websites updated")
+        saved(controller.setProfileDomains(id, domains), Done.WEBSITES_UPDATED)
     }
 
     fun setAlwaysSections(sections: Set<Section>) = guarded {
-        saved(controller.setAlwaysSections(sections), "Sections updated")
+        saved(controller.setAlwaysSections(sections), Done.SECTIONS_UPDATED)
     }
 
     fun setAlwaysDomains(domains: Set<String>) = guarded {
-        saved(controller.setAlwaysDomains(domains), "Websites updated")
+        saved(controller.setAlwaysDomains(domains), Done.WEBSITES_UPDATED)
     }
 
     /** After a sections or websites change is saved, makes sure the service that enforces it is on. */
-    private suspend fun saved(outcome: Outcome<Unit>, message: String) {
-        report(outcome) { message }
+    private suspend fun saved(outcome: Outcome<Unit>, done: Done) {
+        report(outcome) { done }
         if (outcome is Outcome.Success) {
             GuardEnabler.ensure(app)
             _ui.update { it.copy(guardOn = GuardEnabler.isEnabled(app)) }
@@ -265,43 +300,64 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Creates a profile and picks it on Home. */
     fun createProfile(name: String) = guarded {
         val r = controller.createProfile(name)
-        report(r) { "Profile created" }
+        report(r) { Done.PROFILE_CREATED }
         if (r is Outcome.Success) _ui.update { it.copy(selectedProfileId = r.value) }
     }
 
     fun renameProfile(id: String, name: String) = guarded {
-        report(controller.renameProfile(id, name)) { "Profile renamed" }
+        report(controller.renameProfile(id, name)) { Done.PROFILE_RENAMED }
     }
 
+    // The profile just deleted waits here, in memory only, so the toast can offer Undo.
+    private var lastDeleted: ProfileRules.Deleted? = null
+    private var undoExpiry: Job? = null
+
     fun deleteProfile(id: String) = guarded {
-        report(controller.deleteProfile(id)) { "Profile deleted" }
+        val before = controller.deletedProfile(id)
+        val r = controller.deleteProfile(id)
+        report(r) { Done.PROFILE_DELETED }
+        if (r is Outcome.Success && before != null) {
+            lastDeleted = before
+            undoExpiry?.cancel()
+            undoExpiry = viewModelScope.launch {
+                delay(UNDO_WINDOW)
+                lastDeleted = null
+            }
+        }
+    }
+
+    /** "Undo" on the Profile deleted toast. Does nothing once the window has passed. */
+    fun undoDeleteProfile() {
+        val deleted = lastDeleted ?: return
+        lastDeleted = null
+        undoExpiry?.cancel()
+        guarded { report(controller.restoreProfile(deleted)) { Done.PROFILE_RESTORED } }
     }
 
     fun setDefaultProfile(id: String) = guarded {
-        report(controller.setDefaultProfile(id)) { "The card now locks this profile" }
+        val name = controller.snapshot().profile(id)?.name
+        report(controller.setDefaultProfile(id), name = name) { Done.DEFAULT_PROFILE_SET }
     }
 
     fun lockFromApp() = guarded(Busy.LOCKING) {
         val duration = _ui.value.selectedDurationMillis
-        report(controller.lockFromApp(_ui.value.selectedProfile.id, duration)) {
-            if (duration != null) "Locked for ${StatsFormat.remaining(duration)}" else "Locked from app"
-        }
+        report(controller.lockFromApp(_ui.value.selectedProfile.id, duration)) { Done.LOCKED }
     }
 
-    fun startPause() = guarded {
-        report(controller.startPause()) { "Paused for 5 minutes" }
+    fun startPause() = guarded(onHome = true) {
+        report(controller.startPause()) { Done.PAUSE_STARTED }
     }
 
     fun setPauseAllowed(id: String, allowed: Boolean) = guarded {
-        report(controller.setPauseAllowed(id, allowed)) { if (allowed) "Pause allowed" else "Pause turned off" }
+        report(controller.setPauseAllowed(id, allowed)) { if (allowed) Done.PAUSE_ALLOWED else Done.PAUSE_OFF }
     }
 
     fun setStrict(durationMillis: Long) = guarded {
-        report(controller.setStrict(durationMillis)) { "Strict mode is on for ${StatsFormat.remaining(durationMillis)}" }
+        report(controller.setStrict(durationMillis), durationMillis = durationMillis) { Done.STRICT_SET }
     }
 
     fun setProfileSchedule(id: String, schedule: Schedule?) = guarded {
-        report(controller.setProfileSchedule(id, schedule)) { if (schedule == null) "Schedule removed" else "Schedule saved" }
+        report(controller.setProfileSchedule(id, schedule)) { if (schedule == null) Done.SCHEDULE_REMOVED else Done.SCHEDULE_SAVED }
     }
 
     // The card's secret waits here, in memory only, while the confirmation is on screen.
@@ -337,7 +393,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             _ui.update { it.copy(busy = Busy.UNLOCKING) }
             try {
-                guardedSuspend { report(controller.confirmEarlyUnlock(secret)) { "Unlocked with card" } }
+                guardedSuspend(onHome = true) { report(controller.confirmEarlyUnlock(secret)) { Done.UNLOCKED } }
             } finally {
                 secret.fill(0)
                 _ui.update { it.copy(busy = Busy.NONE) }
@@ -347,15 +403,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun unlockFromApp() = guarded(Busy.UNLOCKING) {
-        report(controller.unlockFromApp()) { "Unlocked" }
+        report(controller.unlockFromApp()) { Done.UNLOCKED }
     }
 
-    fun unlockWithCode(code: String) = guarded(if (_ui.value.snapshot.state.isLocked) Busy.UNLOCKING else Busy.NONE) {
-        report(controller.unlockWithCode(code)) { "Emergency code accepted. You may now pair a new card." }
-    }
+    /** [onResult] gets true when the code was accepted, so the sheet that asked can close; a wrong code keeps it open. */
+    fun unlockWithCode(code: String, onResult: (Boolean) -> Unit = {}) =
+        guarded(if (_ui.value.snapshot.state.isLocked) Busy.UNLOCKING else Busy.NONE) {
+            val r = controller.unlockWithCode(code)
+            if (r is Outcome.Success) _ui.update { it.copy(codeError = null) }
+            report(r) { Done.CODE_ACCEPTED }
+            withContext(Dispatchers.Main) { onResult(r is Outcome.Success) }
+        }
 
     fun setHardening(enabled: Boolean) = guarded {
-        report(controller.setHardening(enabled)) { if (enabled) "Hardening ON" else "Hardening OFF" }
+        report(controller.setHardening(enabled)) { if (enabled) Done.HARDENING_ON else Done.HARDENING_OFF }
     }
 
     fun setDndWhileLocked(enabled: Boolean) {
@@ -379,15 +440,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onTag(tag: Tag, prefetchedSecret: ByteArray? = null) {
         // One physical tap can reach us twice (launch intent + reader mode): only the first counts.
         if (!tapGate.tryStart()) return
+        retryAction = null
         viewModelScope.launch(Dispatchers.IO) {
-            try { guardedSuspend {
+            try { guardedSuspend(onHome = true) {
                 val pending = _ui.value.pending
                 if (pending == Pending.PAIR) {
                     pair(tag)
                 } else {
                     val secret = prefetchedSecret ?: withContext(Dispatchers.IO) { NfcCodec.read(tag) }
                     if (secret == null) {
-                        post("Not a Brake card (or unreadable). Nothing changed.")
+                        emit(Messages.notBrakeCard)
                     } else {
                         handleSecret(pending, secret)
                     }
@@ -402,16 +464,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _ui.update { it.copy(busy = busyFor(it.snapshot.state.isLocked)) }
                 val r = try { controller.tapCard(secret) } finally { _ui.update { it.copy(busy = Busy.NONE) } }
                 if (r is Outcome.NeedsConfirmation) askEarlyUnlock(secret, r)
-                else report(r) { if (it == LockState.UNLOCKED) "Unlocked with card" else "Locked via NFC" }
+                else report(r) { if (it == LockState.UNLOCKED) Done.UNLOCKED else Done.LOCKED }
             }
             Pending.REGENERATE -> {
                 val r = controller.regenerateCodes(secret)
-                report(r) { "New emergency codes generated. Old ones no longer work." }
+                report(r) { Done.CODES_REGENERATED }
                 if (r is Outcome.Success) _ui.update { it.copy(newCodes = r.value, pending = Pending.NONE) }
             }
             Pending.REMOVE_OWNER -> {
                 val r = controller.removeDeviceOwner(secret)
-                report(r) { "Device owner removed. You can uninstall Brake now." }
+                report(r) { Done.OWNER_REMOVED }
                 if (r is Outcome.Success) {
                     _ui.update { it.copy(pending = Pending.NONE) }
                     refresh()
@@ -420,9 +482,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             Pending.AUTHORIZE_REPAIR -> {
                 val r = controller.authorizeRepair(secret)
                 if (r is Outcome.Success) {
-                    _ui.update { it.copy(pending = Pending.PAIR, message = "Card accepted. Tap the NEW card to pair it.") }
+                    _ui.update { it.copy(pending = Pending.PAIR) }
                 } else {
-                    report(r) { "" }
+                    report(r) { Done.CARD_ACCEPTED }
                 }
             }
             Pending.PAIR -> Unit
@@ -434,11 +496,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val secret = SecretHasher.randomBytes(NfcCodec.SECRET_SIZE)
         val written = withContext(Dispatchers.IO) { NfcCodec.write(tag, secret) }
         if (written != NfcCodec.WriteResult.OK) {
-            post("Could not write the card: $written. Nothing changed; try again.")
+            emit(Messages.cannotWrite(written))
             return
         }
         val r = controller.pairCard(secret)
-        report(r) { "Card paired" }
+        report(r) { Done.CARD_PAIRED }
         if (r is Outcome.Success) {
             _ui.update {
                 it.copy(pending = Pending.NONE, newCodes = r.value.takeIf { codes -> codes.isNotEmpty() })
@@ -447,26 +509,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         reloadSnapshot()
     }
 
-    private fun <T> report(outcome: Outcome<T>, success: (T) -> String) {
+    /** Shows [notice] where it belongs: a toast event, or state for the inline blocks. */
+    private fun emit(notice: Notice) {
+        when (notice) {
+            is Notice.Toast -> _messages.trySend(notice.message)
+            is Notice.Blocking -> _ui.update { it.copy(blockingError = notice.error) }
+            is Notice.ProtectionNote -> _ui.update { it.copy(protectionNote = notice.text) }
+            is Notice.CodeError -> _ui.update { it.copy(codeError = notice.text) }
+            Notice.Silent -> Unit
+        }
+    }
+
+    private fun clearBlocking(scope: ErrorScope) =
+        _ui.update { if (it.blockingError?.scope == scope) it.copy(blockingError = null) else it }
+
+    /** Success maps to [Done] (most say nothing: the change is on screen); a refusal to its [Messages.denied] notice. */
+    private fun <T> report(
+        outcome: Outcome<T>, name: String? = null, durationMillis: Long? = null, done: (T) -> Done,
+    ) {
         when (outcome) {
-            is Outcome.Denied -> post(describe(outcome.reason, outcome.remainingMillis))
+            is Outcome.Denied -> emit(Messages.denied(outcome.reason, outcome.remainingMillis, canRetry = retryAction != null))
             is Outcome.NeedsConfirmation -> Unit
             is Outcome.Success -> {
-                val base = success(outcome.value)
-                val failed = outcome.failedPackages
-                post(if (failed.isEmpty()) base else "$base. WARNING, could not change: ${failed.joinToString()}")
+                // Apps that could not be changed stay listed on Home (failedPackages): no toast for them.
+                _ui.update { it.copy(blockingError = it.blockingError?.takeIf { e -> e.scope == ErrorScope.CONNECTION }) }
+                emit(Messages.success(done(outcome.value), name, durationMillis))
             }
         }
     }
 
-    private fun post(message: String, canRetry: Boolean = false) =
-        _ui.update { it.copy(message = message, canRetry = canRetry) }
-
-    private fun guarded(busy: Busy = Busy.NONE, block: suspend () -> Unit) {
+    /** [onHome]: a failed connection is drawn in Home; defaults to the actions that show the busy ring. */
+    private fun guarded(busy: Busy = Busy.NONE, onHome: Boolean = busy != Busy.NONE, block: suspend () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             _ui.update { it.copy(busy = busy) }
+            val retry: () -> Unit = { guarded(busy, onHome, block) }
+            retryAction = retry
             try {
-                guardedSuspend(retry = { guarded(busy, block) }, block = block)
+                guardedSuspend(retry = retry, onHome = onHome, block = block)
             } finally {
                 _ui.update { it.copy(busy = Busy.NONE) }
             }
@@ -474,51 +553,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun guardedSuspend(retry: (() -> Unit)? = null, block: suspend () -> Unit) {
+    private suspend fun guardedSuspend(retry: (() -> Unit)? = null, onHome: Boolean = false, block: suspend () -> Unit) {
         try {
             block()
         } catch (e: EnforcerUnavailableException) {
             // Typed, direction-aware text from the connection layer; the lock state was not touched.
             retryAction = retry
-            post(e.message ?: "Not available.", canRetry = retry != null)
+            emit(Messages.unavailable(e.message ?: "Not available.", canRetry = retry != null, onHome = onHome))
             refreshAdb()
         } catch (e: Exception) {
-            post("Error: ${e.message ?: e.javaClass.simpleName}")
+            emit(Messages.failure(canRetry = retry != null))
         }
     }
 
     private companion object {
         const val REQUEST_SHIZUKU = 4711
         const val EARLY_UNLOCK_WINDOW = 60_000L
-    }
-
-    private fun left(remaining: Long?) = remaining?.let { ", ${StatsFormat.remaining(it)} left" } ?: ""
-
-    private fun describe(r: Reason, remaining: Long? = null): String = when (r) {
-        Reason.WRONG_CARD -> "Wrong card. Nothing changed."
-        Reason.NO_CARD -> "No card paired yet."
-        Reason.WRONG_CODE -> "Invalid or already used code."
-        Reason.LOCKED -> "Not possible while locked."
-        Reason.NOT_LOCKED -> "Not locked."
-        Reason.NOT_UNLOCKED -> "Only possible while unlocked."
-        Reason.NEEDS_CARD_OR_CODE -> "Locked via NFC: only the card or an emergency code can unlock."
-        Reason.EMPTY_LIST -> "Select at least one app to block first."
-        Reason.PROTECTED_PACKAGE -> "That app cannot be blocked."
-        Reason.PAIRING_NOT_ALLOWED -> "A card is already paired. Tap the current card or use an emergency code to replace it."
-        Reason.INVALID_SECRET -> "Invalid secret."
-        Reason.UNKNOWN_PROFILE -> "That profile no longer exists."
-        Reason.INVALID_NAME -> "Give the profile a name."
-        Reason.NAME_TAKEN -> "Another profile already has that name."
-        Reason.LAST_PROFILE -> "You need at least one profile."
-        Reason.UNLOCK_FAILED -> "Could not unlock: nothing changed. Still locked, try again."
-        Reason.INVALID_SCHEDULE -> "Pick at least one day, and an end time different from the start."
-        Reason.INVALID_DURATION -> "Pick a duration between 1 minute and 24 hours."
-        Reason.TIMED_LOCK -> "This lock ends on its own${left(remaining)}. Only your card can end it early."
-        Reason.STRICT_MODE -> "Strict mode is on${left(remaining)}. Emergency codes and pauses are off, your card still works."
-        Reason.PAUSE_NOT_ALLOWED -> "This profile doesn't allow a pause."
-        Reason.PAUSE_USED_TODAY -> "You already used today's pause. It resets at midnight."
-        Reason.PAUSE_ACTIVE -> "A pause is already running."
-        Reason.PAUSE_RESUME_FAILED -> "Could not lock the apps again. Retrying shortly."
-        Reason.STRICT_ACTIVE -> "Strict mode is on${left(remaining)}. It can't be turned off early."
+        const val UNDO_WINDOW = 6_500L
     }
 }

@@ -18,7 +18,15 @@ import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.MainViewModel
 import com.alvarotc.brake.Pending
 import com.alvarotc.brake.UiState
+import com.alvarotc.brake.core.ErrorScope
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.DisposableEffect
+import com.alvarotc.brake.ui.components.BrakeButton
+import com.alvarotc.brake.ui.components.RowShape
 import com.alvarotc.brake.core.Mode
+import com.alvarotc.brake.ui.components.ButtonKind
+import com.alvarotc.brake.ui.components.ErrorBlock
 import com.alvarotc.brake.core.StatsFormat
 import com.alvarotc.brake.core.isLocked
 import com.alvarotc.brake.ui.components.GroupLabel
@@ -51,6 +59,8 @@ fun SettingsScreen(
     val locked = snap.state.isLocked
     val owner = state.mode == Mode.DEVICE_OWNER
     val n = snap.profiles.size
+    // The note about the removed device owner lasts until this screen is left.
+    DisposableEffect(Unit) { onDispose { vm.clearProtectionNote() } }
     Column(modifier.fillMaxSize()) {
         AppBar("Settings", page = true)
         Column(
@@ -165,6 +175,13 @@ fun SettingsScreen(
                 color = if (owner) c.danger else c.muted, style = BrakeType.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
             )
 
+            state.protectionNote?.let { note ->
+                Text(
+                    note, color = c.text, style = BrakeType.bodySmall,
+                    modifier = Modifier.fillMaxWidth().background(c.surface, RowShape).padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
+
             Section("Appearance") {
                 SettingRow("Theme", trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -205,6 +222,14 @@ fun SettingsScreen(
                     SettingRow(
                         "WRITE_SECURE_SETTINGS", value = if (state.adb.secureSettings) "Granted" else "Not granted", divider = true,
                     )
+                }
+            }
+            state.blockingError?.takeIf { it.scope == ErrorScope.CONNECTION }?.let { error ->
+                ErrorBlock(error.title) {
+                    Text(error.body, color = c.text, style = BrakeType.bodySmall)
+                    if (error.retry) {
+                        BrakeButton("Try again", vm::retry, kind = ButtonKind.Secondary, modifier = Modifier.padding(top = 8.dp))
+                    }
                 }
             }
             if (!owner && !state.adb.secureSettings) {
