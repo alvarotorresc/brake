@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.alvarotc.sleepnfc"
+    namespace = "com.alvarotc.brake"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.alvarotc.sleepnfc"
+        applicationId = "com.alvarotc.brake"
         minSdk = 33
         targetSdk = 35
         versionCode = 1

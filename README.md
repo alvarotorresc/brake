@@ -8,7 +8,7 @@ Personal Android app that blocks chosen apps using Device Owner APIs (or, with l
 - Lock states: `UNLOCKED`, `LOCKED_NFC` (only the card or an emergency code unlocks), `LOCKED_APP` (card, app button or emergency code unlocks). An app lock request never downgrades an NFC lock.
 - While locked: the app list cannot be edited, installing apps is disabled (`DISALLOW_INSTALL_APPS`), and Clear storage / Force stop of SleepNFC is disabled (`setUserControlDisabledPackages`, always on once owner).
 - 3 single-use emergency codes (`XXXX-XXXX-XXXX`), shown once. Regenerating needs the card and invalidates the old ones. Lost card: an emergency code unlocks and allows pairing a new card; the old card stops working.
-- The card holds an NDEF record (MIME `application/vnd.com.alvarotc.sleepnfc`) with a random 32-byte secret. Only a salted SHA-256 hash is stored. Tags are never made read-only.
+- The card holds an NDEF record (MIME `application/vnd.com.alvarotc.brake`) with a random 32-byte secret. Only a salted SHA-256 hash is stored. Tags are never made read-only.
 - "Harden" switch (off by default, only changeable while unlocked): uninstall block, no safe boot, no debugging features (disables ADB), no factory reset from Settings.
 - Every app with a launcher icon is offered, including preinstalled ones such as YouTube or Chrome. Excluded: SleepNFC itself, Settings, the dialer and the default home app.
 - Locking from the app works without a paired card (unlock by app works too). Locking by NFC, regenerating codes, replacing the card and removing device owner need the card.
@@ -39,7 +39,7 @@ Device Owner can only be set when no accounts exist on the device.
 3. With USB debugging enabled and the phone connected:
 
    ```sh
-   adb shell dpm set-device-owner com.alvarotc.sleepnfc/.AdminReceiver
+   adb shell dpm set-device-owner com.alvarotc.brake/.AdminReceiver
    ```
 
 4. Re-add your accounts.
@@ -56,7 +56,7 @@ One-time setup:
 1. Grant the secure-settings permission from a computer (survives reboot and `adb install -r`; lost on uninstall):
 
    ```sh
-   adb shell pm grant com.alvarotc.sleepnfc android.permission.WRITE_SECURE_SETTINGS
+   adb shell pm grant com.alvarotc.brake android.permission.WRITE_SECURE_SETTINGS
    ```
 
    With it SleepNFC turns Wireless debugging on by itself and sets `adb_allowed_connection_time` to 0 so the key never expires during a long lock. Without it everything still works, but you must keep Wireless debugging on yourself and Android may drop the authorization after about 7 days.
@@ -107,7 +107,7 @@ Setup: install Shizuku from the Play Store, start it via Wireless debugging (Dev
 While "Harden" is OFF (ADB still works), a testOnly device owner can be removed from a computer:
 
 ```sh
-adb shell dpm remove-active-admin com.alvarotc.sleepnfc/.AdminReceiver
+adb shell dpm remove-active-admin com.alvarotc.brake/.AdminReceiver
 ```
 
 Turning "Harden" ON disables debugging features, which removes this escape hatch. The only way out then is the card, an emergency code (to unlock, then turn Harden off), or a factory reset from recovery.

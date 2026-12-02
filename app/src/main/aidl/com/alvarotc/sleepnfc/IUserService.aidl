@@ -1,4 +1,4 @@
-package com.alvarotc.sleepnfc;
+package com.alvarotc.brake;
 
 interface IUserService {
     /** Shizuku requires destroy() at this transaction code. */

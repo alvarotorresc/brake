@@ -16,7 +16,7 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- Granted once from a computer: adb shell pm grant com.alvarotc.sleepnfc android.permission.WRITE_SECURE_SETTINGS -->
+    <!-- Granted once from a computer: adb shell pm grant com.alvarotc.brake android.permission.WRITE_SECURE_SETTINGS -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -64,7 +64,7 @@
             <intent-filter>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/vnd.com.alvarotc.sleepnfc" />
+                <data android:mimeType="application/vnd.com.alvarotc.brake" />
             </intent-filter>
         </activity>
 
