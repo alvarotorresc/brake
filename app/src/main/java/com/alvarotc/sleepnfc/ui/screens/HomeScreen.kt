@@ -59,6 +59,8 @@ import com.alvarotc.sleepnfc.UiState
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.isLocked
 import com.alvarotc.sleepnfc.core.LockOrigin
+import com.alvarotc.sleepnfc.core.PauseRules
+import com.alvarotc.sleepnfc.core.Reason
 import com.alvarotc.sleepnfc.core.StatsFormat
 import com.alvarotc.sleepnfc.ui.components.ButtonKind
 import com.alvarotc.sleepnfc.ui.components.SleepChip
@@ -101,14 +103,19 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
     val snap = state.snapshot
     val ls = snap.state
     val locked = ls.isLocked
-    val visual = lockVisual(ls)
     val colors = Sleep.colors
     val elapsed by rememberElapsed(snap.lockedAtMillis)
     val zone = remember { java.time.ZoneId.systemDefault() }
+    val nowMs = clockNow(snap.lockedAtMillis, elapsed)
+    val pausedUntil = snap.pauseUntilMillis?.takeIf { snap.isPaused(nowMs) }
+    val visual = lockVisual(ls, paused = pausedUntil != null)
     val endsAt = snap.lockEndsAtMillis.takeIf { locked }
     // The countdown reached zero with the app open: end the lock now instead of waiting for the alarm.
     val countdownDone = endsAt != null && elapsed != null && snap.lockedAtMillis!! + elapsed!! >= endsAt
     LaunchedEffect(countdownDone) { if (countdownDone) vm.onTimerElapsed() }
+    // Same for the pause: the apps lock again now, not at the next alarm.
+    val pauseDone = locked && snap.pauseUntilMillis != null && pausedUntil == null
+    LaunchedEffect(pauseDone) { if (pauseDone) vm.onTimerElapsed() }
 
     Column(modifier.fillMaxSize()) {
         Row(
@@ -133,7 +140,7 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
                                 LockState.LOCKED_APP -> PillKind.LockedApp
                                 LockState.LOCKED_NFC -> PillKind.LockedCard
                             },
-                            when (s) {
+                            if (pausedUntil != null) "Paused" else when (s) {
                                 LockState.UNLOCKED -> "Unlocked"
                                 LockState.LOCKED_APP -> when (snap.lockOrigin) {
                                     LockOrigin.SCHEDULE -> "Scheduled lock"
@@ -144,7 +151,7 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
                             },
                         )
                         Text(
-                            when (s) {
+                            if (pausedUntil != null) "Back in a moment." else when (s) {
                                 LockState.UNLOCKED -> "Ready when you are."
                                 LockState.LOCKED_APP -> "The phone can wait."
                                 LockState.LOCKED_NFC -> "Your card has the key."
@@ -152,7 +159,7 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
                             color = colors.text, style = SleepType.display,
                         )
                         Text(
-                            when (s) {
+                            if (pausedUntil != null) "Your apps are open until ${StatsFormat.clock(pausedUntil, zone)}, then they lock again." else when (s) {
                                 LockState.UNLOCKED -> "Tap your card, or lock from here."
                                 LockState.LOCKED_APP -> "${snap.activeProfile.name} profile, ${snap.blocked.size} ${apps(snap.blocked.size)} paused${endsAt?.let { ", until ${StatsFormat.clock(it, zone)}" } ?: ""}."
                                 LockState.LOCKED_NFC -> "Only your card can unlock this."
@@ -171,7 +178,7 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
                             LockState.LOCKED_NFC -> "Locked by card, sealed"
                         },
                     ) {
-                        RingContent(ls to state.busy) { (s, busy) -> RingCenter(s, busy, state, elapsed, zone) }
+                        RingContent(ls to state.busy) { (s, busy) -> RingCenter(s, busy, state, elapsed, zone, pausedUntil, nowMs) }
                     }
                     // The caption sits outside the ring so the card illustration stays wordless.
                     if (ls == LockState.UNLOCKED && cardHintShown(state)) {
@@ -195,8 +202,8 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             when (s) {
                                 LockState.UNLOCKED -> UnlockedLow(state, vm, onCustomDuration)
-                                LockState.LOCKED_APP -> LockedAppLow(state, vm)
-                                LockState.LOCKED_NFC -> LockedCardLow(state, vm)
+                                LockState.LOCKED_APP -> LockedAppLow(state, vm, nowMs)
+                                LockState.LOCKED_NFC -> LockedCardLow(state, vm, nowMs)
                             }
                         }
                     }
@@ -219,6 +226,10 @@ private fun apps(n: Int) = if (n == 1) "app" else "apps"
 /** The card illustration needs a paired card and a working NFC chip, otherwise it would promise something that can't happen. */
 private fun cardHintShown(state: UiState) = state.nfcAvailable && state.nfcEnabled && state.snapshot.card != null
 
+/** The wall clock, kept in step with the once-a-second [elapsed] tick that already runs while locked. */
+private fun clockNow(lockedAt: Long?, elapsed: Long?): Long =
+    if (lockedAt != null && elapsed != null) lockedAt + elapsed else System.currentTimeMillis()
+
 /** Seconds-aligned live elapsed time, or null when the lock has no recorded start. */
 @Composable
 private fun rememberElapsed(lockedAt: Long?): androidx.compose.runtime.State<Long?> =
@@ -235,7 +246,7 @@ private fun rememberElapsed(lockedAt: Long?): androidx.compose.runtime.State<Lon
     }
 
 @Composable
-private fun RingCenter(s: LockState, busy: Busy, state: UiState, elapsed: Long?, zone: java.time.ZoneId) {
+private fun RingCenter(s: LockState, busy: Busy, state: UiState, elapsed: Long?, zone: java.time.ZoneId, pausedUntil: Long?, nowMs: Long) {
     val c = Sleep.colors
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (busy != Busy.NONE) {
@@ -257,7 +268,11 @@ private fun RingCenter(s: LockState, busy: Busy, state: UiState, elapsed: Long?,
                     Text(sub, color = c.muted, style = SleepType.label)
                 }
             }
-            LockState.LOCKED_APP, LockState.LOCKED_NFC -> {
+            LockState.LOCKED_APP, LockState.LOCKED_NFC -> if (pausedUntil != null) {
+                GlyphIcon(Glyph.Unlock, Volt, 26.dp)
+                Text(StatsFormat.remaining(pausedUntil - nowMs), color = White, style = SleepType.timer)
+                Text("paused, back at ${StatsFormat.clock(pausedUntil, zone)}", color = OnFlood, style = SleepType.label)
+            } else {
                 GlyphIcon(if (s == LockState.LOCKED_APP) Glyph.Phone else Glyph.Card, Volt, if (elapsed != null) 26.dp else 34.dp)
                 val snap = state.snapshot
                 val endsAt = snap.lockEndsAtMillis
@@ -363,10 +378,30 @@ private fun PausedSummary(state: UiState) {
     }
 }
 
+/** "Pause 5 min" while locked, only for a profile that allows it; says why when it can't be used. Hidden during a pause. */
 @Composable
-private fun LockedAppLow(state: UiState, vm: MainViewModel) {
+private fun PauseControl(state: UiState, vm: MainViewModel, nowMs: Long) {
+    val snap = state.snapshot
+    if (!snap.activeProfile.pauseAllowed || snap.pauseUntilMillis != null) return
+    val c = Sleep.colors
+    val denial = PauseRules.denial(snap, nowMs, java.time.ZoneId.systemDefault())?.first
+    SleepButton(
+        "Pause 5 min", vm::startPause, kind = ButtonKind.OnFloodDeep, block = true, glyph = Glyph.Unlock,
+        enabled = denial == null && state.busy == Busy.NONE,
+    )
+    val why = when (denial) {
+        Reason.PAUSE_USED_TODAY -> "Already used today. Available again after midnight."
+        Reason.STRICT_MODE -> "Not available in strict mode."
+        else -> null
+    }
+    if (why != null) Text(why, Modifier.fillMaxWidth(), color = c.muted, style = SleepType.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+}
+
+@Composable
+private fun LockedAppLow(state: UiState, vm: MainViewModel, nowMs: Long) {
     val c = Sleep.colors
     PausedSummary(state)
+    PauseControl(state, vm, nowMs)
     val endsAt = state.snapshot.lockEndsAtMillis
     if (endsAt != null) {
         // A lock with an end ends on its own. The app has no button for it; the card can end it early.
@@ -395,11 +430,12 @@ private fun LockedAppLow(state: UiState, vm: MainViewModel) {
 }
 
 @Composable
-private fun LockedCardLow(state: UiState, vm: MainViewModel) {
+private fun LockedCardLow(state: UiState, vm: MainViewModel, nowMs: Long) {
     val c = Sleep.colors
     var expanded by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
     PausedSummary(state)
+    PauseControl(state, vm, nowMs)
     Row(
         Modifier.fillMaxWidth().background(c.surface, com.alvarotc.sleepnfc.ui.components.RowShape).padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,

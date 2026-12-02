@@ -97,11 +97,15 @@ fun AppPickerScreen(
                             "Schedule", onClick = onSchedule, enabled = !locked, divider = true, chevron = true,
                             value = profile.schedule?.let(ScheduleFormat::summary) ?: "Off",
                         )
+                        SettingRow("Allow a 5-minute pause", divider = true, trailing = {
+                            SleepSwitch(profile.pauseAllowed, { vm.setPauseAllowed(profile.id, it) }, enabled = !locked, label = "Allow a 5-minute pause")
+                        })
                         SettingRow(
                             "Delete profile", onClick = onDelete, enabled = !locked && snap.profiles.size > 1,
                             divider = true, titleColor = c.danger,
                         )
                     }
+                    Text("One pause a day while this profile is locked, never in strict mode.", color = c.muted, style = SleepType.bodySmall)
                     if (snap.profiles.size == 1) Text("You need at least one profile.", color = c.muted, style = SleepType.bodySmall)
                     Text(
                         if (count == 0) "Pick the apps that pause when you lock."
