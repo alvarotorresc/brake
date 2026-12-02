@@ -1,0 +1,31 @@
+Brake sound credits
+===================
+
+Samples were trimmed, filtered and normalised for Brake.
+
+fb_lock.ogg (lock)
+  Original: metal_close_01.ogg
+  Pack: 100 CC0 metal and wood SFX
+  Author: rubberduck
+  Source: https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+  Licence: CC0 1.0 (public domain)
+
+fb_unlock.ogg (unlock)
+  Original: lock_open_01.ogg
+  Pack: 100 CC0 metal and wood SFX
+  Author: rubberduck
+  Source: https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+  Licence: CC0 1.0 (public domain)
+
+fb_reject.ogg (key rejected)
+  Original: wood_hit_09.ogg
+  Pack: 100 CC0 metal and wood SFX
+  Author: rubberduck
+  Source: https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+  Licence: CC0 1.0 (public domain)
+
+fb_pair.ogg (key paired)
+  Synthesised for Brake with Python and numpy. Original work, no restrictions.
+
+fb_connect.ogg (connection established)
+  Synthesised for Brake with Python and numpy. Original work, no restrictions.
