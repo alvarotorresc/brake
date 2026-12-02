@@ -131,7 +131,7 @@ Do these in order. Do not enable hardening before the end.
 
 ## Layout
 
-- `app/src/main/java/com/alvarotc/sleepnfc/core/`: pure Kotlin state machine (`LockController`), hashing and emergency codes, `Enforcer` / `StateStore` interfaces. Unit tested.
+- `app/src/main/java/com/alvarotc/brake/core/`: pure Kotlin state machine (`LockController`), hashing and emergency codes, `Enforcer` / `StateStore` interfaces. Unit tested.
 - `DpmEnforcer`: Device Owner enforcement. `DataStoreStateStore`: persistence. `NfcCodec`: NDEF read/write.
 - `MainActivity`, `MainViewModel`, `ui/MainScreen.kt`: Compose UI and NFC dispatch.
 - `adb/`: own wireless-debugging connection (`OwnAdb`, `AdbEnforcer`, `PairingService`); pure state machine and command building in `core/AdbConnect.kt`, `core/PmCommands.kt`.
