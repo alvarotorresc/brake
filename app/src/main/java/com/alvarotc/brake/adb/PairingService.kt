@@ -165,7 +165,7 @@ class PairingService : Service() {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_logo_mark)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(open)
             .setOnlyAlertOnce(true)
     }
@@ -182,7 +182,7 @@ class PairingService : Service() {
                     this, 1, Intent(this, PairingService::class.java).setAction(ACTION_CODE),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                 )
-                b.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_logo_mark), "Enter code", reply).addRemoteInput(remote).build())
+                b.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_notification), "Enter code", reply).addRemoteInput(remote).build())
             }
             PairingState.Pairing -> b.setContentTitle("Pairing").setContentText("One moment.")
             PairingState.Verifying -> b.setContentTitle("Checking the connection").setContentText("One moment.")

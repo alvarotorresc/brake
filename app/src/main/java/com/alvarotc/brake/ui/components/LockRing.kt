@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
@@ -27,10 +28,12 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.R
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.Volt
 import kotlin.math.PI
@@ -140,20 +143,9 @@ fun <T> RingContent(state: T, content: @Composable (T) -> Unit) {
     Crossfade(state, animationSpec = tween(BrakeMotion.CROSSFADE), label = "ringContent") { content(it) }
 }
 
-/** The logo mark: open while waiting, closed when locked from the app, sealed when the card holds the key. */
+/** The Brake mark: open padlock while waiting, closed once locked. Two-colour, so it is never tinted. */
 @Composable
-fun LogoMark(style: RingStyle, size: Dp, color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(size)) {
-        val s = this.size.minDimension / 64f
-        val c = Offset(32f * s, 32f * s)
-        val sealed = style == RingStyle.Sealed
-        drawCircle(color.copy(alpha = if (sealed) 1f else 0.4f), 30f * s, c, style = Stroke(if (sealed) 2.4f * s else 1.6f * s))
-        val r = 21f * s
-        drawArc(
-            color, startAngle = -62f, sweepAngle = if (style == RingStyle.Waiting) 302.4f else 360f, useCenter = false,
-            topLeft = Offset(c.x - r, c.y - r), size = androidx.compose.ui.geometry.Size(2 * r, 2 * r),
-            style = Stroke(7f * s, cap = if (style == RingStyle.Waiting) StrokeCap.Round else StrokeCap.Butt),
-        )
-        drawCircle(color, 6f * s, c, style = Fill)
-    }
+fun LogoMark(style: RingStyle, size: Dp, modifier: Modifier = Modifier) {
+    val res = if (style == RingStyle.Waiting) R.drawable.ic_mark_small_open else R.drawable.ic_mark_small
+    Image(painterResource(res), contentDescription = null, modifier = modifier.size(size))
 }

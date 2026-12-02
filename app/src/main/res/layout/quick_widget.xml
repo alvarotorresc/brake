@@ -18,7 +18,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:importantForAccessibility="no"
-            android:src="@drawable/ic_tile_unlocked"
+            android:src="@drawable/ic_mark_small_open"
             android:tint="@color/quick_text" />
 
         <TextView

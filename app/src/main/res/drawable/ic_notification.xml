@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brake notification icon (small mark, tinted by the system). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="-5.09" android:translateY="-5.53" android:scaleX="0.32" android:scaleY="0.32">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M38 45H70A11 11 0 0 1 81 56V76A11 11 0 0 1 70 87H38A11 11 0 0 1 27 76V56A11 11 0 0 1 38 45ZM32.78 64.78A45.71 45.71 0 0 0 75.22 64.78A3.7 3.7 0 0 0 71.78 58.22A38.31 38.31 0 0 1 36.22 58.22A3.7 3.7 0 0 0 32.78 64.78Z"
+            android:fillType="evenOdd" />
+        <path
+            android:pathData="M40.5 50V41.5A13.5 13.5 0 0 1 67.5 41.5V50"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="8.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

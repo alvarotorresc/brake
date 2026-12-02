@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monochrome layer for themed icons (Android 13+). Same geometry as ic_launcher_foreground. -->
+<!-- Brake themed (monochrome) icon layer. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path
-        android:pathData="M63.534,36.069 A20.308,20.308 0 1 1 44.466,71.931 A20.308,20.308 0 1 1 63.534,36.069"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7.385"
-        android:strokeLineCap="round"
-        android:trimPathEnd="0.84" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M60,54 A6,6 0 1 1 48,54 A6,6 0 1 1 60,54 Z" />
+    <group android:translateX="2.22" android:translateY="-2.21" android:scaleX="0.96" android:scaleY="0.96">
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M38 45H70A11 11 0 0 1 81 56V76A11 11 0 0 1 70 87H38A11 11 0 0 1 27 76V56A11 11 0 0 1 38 45ZM33.03 64.45A46.93 46.93 0 0 0 74.97 64.45A3.3 3.3 0 0 0 72.03 58.55A40.33 40.33 0 0 1 35.97 58.55A3.3 3.3 0 0 0 33.03 64.45Z"
+            android:fillType="evenOdd" />
+        <path
+            android:pathData="M40.5 50V41.5A13.5 13.5 0 0 1 67.5 41.5V50"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
 </vector>

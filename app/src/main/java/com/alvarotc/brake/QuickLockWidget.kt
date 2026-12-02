@@ -75,7 +75,7 @@ object QuickWidgetView {
         views.setInt(R.id.quick_root, "setBackgroundResource", if (model.locked) R.drawable.quick_widget_bg_locked else R.drawable.quick_widget_bg_unlocked)
         // Locked: cobalt flood with light text in both themes. Unlocked: surface that follows light/dark.
         fun text(id: Int, light: Int, dark: Int) = views.setColorInt(id, "setTextColor", if (model.locked) onFlood else light, if (model.locked) onFlood else dark)
-        views.setImageViewResource(R.id.quick_logo, if (model.locked) R.drawable.ic_tile_locked else R.drawable.ic_tile_unlocked)
+        views.setImageViewResource(R.id.quick_logo, if (model.locked) R.drawable.ic_mark_small else R.drawable.ic_mark_small_open)
         views.setColorInt(R.id.quick_logo, "setColorFilter", if (model.locked) volt else ink, if (model.locked) volt else chalk)
         text(R.id.quick_title, ink, chalk)
         text(R.id.quick_profile, mutedLight, mutedDark)

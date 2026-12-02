@@ -123,7 +123,7 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LogoMark(visual.ring, 28.dp, colors.mark)
+            LogoMark(visual.ring, 28.dp)
             Text("Brake", color = colors.text, style = BrakeType.brand)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {

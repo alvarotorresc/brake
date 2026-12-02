@@ -45,7 +45,7 @@ class QuickLockTileService : TileService() {
             model.active -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
-        tile.icon = Icon.createWithResource(this, if (model.active) R.drawable.ic_tile_locked else R.drawable.ic_tile_unlocked)
+        tile.icon = Icon.createWithResource(this, if (model.active) R.drawable.ic_mark_small else R.drawable.ic_mark_small_open)
         tile.updateTile()
     }
 
