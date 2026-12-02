@@ -9,9 +9,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import com.alvarotc.sleepnfc.core.isLocked
 import com.alvarotc.sleepnfc.ui.theme.ThemeMode
 import com.alvarotc.sleepnfc.ui.theme.ThemeStore
 import kotlinx.coroutines.launch
@@ -23,6 +29,8 @@ class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
     private var nfc: NfcAdapter? = null
     private val themeStore by lazy { ThemeStore(this) }
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm.onNotificationPermissionResult() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,8 +43,22 @@ class MainActivity : ComponentActivity() {
                 MainScreen(state, vm, themeMode) { mode -> lifecycleScope.launch { themeStore.set(mode) } }
             }
         }
+        askForNotificationsOnLock()
         // Only a fresh launch: not on recreation, not when re-launched from recents history.
         if (savedInstanceState == null) handleNfcIntent(intent)
+    }
+
+    /** The lock notification needs the permission on Android 13+: ask when a lock turns on, not at first launch. */
+    private fun askForNotificationsOnLock() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                vm.ui.map { it.loaded && it.snapshot.state.isLocked }.distinctUntilChanged().collect { locked ->
+                    if (locked && vm.shouldAskNotificationPermission()) {
+                        notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
