@@ -56,6 +56,7 @@ import com.alvarotc.brake.core.LockState
 import com.alvarotc.brake.core.LockVia
 import com.alvarotc.brake.core.Ongoing
 import com.alvarotc.brake.BuildConfig
+import com.alvarotc.brake.ui.components.brakePanelSurface
 import com.alvarotc.brake.core.RecentSession
 import com.alvarotc.brake.core.SampleGenerator
 import com.alvarotc.brake.core.Snapshot
@@ -177,13 +178,12 @@ private const val VALUE_MAX_SP = 20f
 private const val VALUE_MIN_SP = 16f
 
 /**
- * Largest size from [maxSp] down to [minSp] (0.5sp steps) whose text fits [maxWidthPx]. Stops at [minSp] when even
- * that is too wide, so the floor is never crossed.
+ * Largest size on the type scale between [maxSp] and [minSp] whose text fits [maxWidthPx]. Stops at [minSp] when even
+ * that is too wide, so the floor is never crossed and no off-scale size appears.
  */
 internal fun fittingValueSp(maxSp: Float, minSp: Float, maxWidthPx: Float, widthAtSp: (Float) -> Float): Float {
-    var sp = maxSp
-    while (sp > minSp && widthAtSp(sp) > maxWidthPx) sp = (sp - 0.5f).coerceAtLeast(minSp)
-    return sp
+    val steps = BrakeType.scale.filter { it in minSp..maxSp }.sortedDescending()
+    return steps.firstOrNull { widthAtSp(it) <= maxWidthPx } ?: minSp
 }
 
 @Composable
@@ -192,13 +192,7 @@ private fun StatBox(label: String, value: String, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     val valueStyle = BrakeType.value.copy(fontSize = VALUE_MAX_SP.sp)
     Column(
-        modifier.drawBehind {
-            val r = 20.dp.toPx()
-            drawRoundRect(
-                c.line, cornerRadius = CornerRadius(r), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
-                topLeft = Offset(1.dp.toPx(), 1.dp.toPx()), size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
-            )
-        }.padding(12.dp),
+        modifier.brakePanelSurface().padding(12.dp),
     ) {
         Text(label, color = c.muted, style = BrakeType.nav)
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp)) {
@@ -313,7 +307,7 @@ private fun SessionRow(s: RecentSession, today: java.time.LocalDate, zone: ZoneI
     val date = Instant.ofEpochMilli(s.startMillis).atZone(zone).toLocalDate()
     Column(
         Modifier.fillMaxWidth().drawBehind {
-            drawLine(c.line, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+            drawLine(c.line, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 1.dp.toPx())
         }.padding(vertical = 12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

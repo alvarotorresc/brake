@@ -1,5 +1,11 @@
 package com.alvarotc.brake.ui.screens
 
+import com.alvarotc.brake.ui.theme.OnMarigold
+import com.alvarotc.brake.ui.theme.Space
+import com.alvarotc.brake.ui.components.BrakePanel
+import com.alvarotc.brake.ui.components.drawPh
+import com.alvarotc.brake.ui.components.PhIcon
+import com.alvarotc.brake.ui.components.Ph
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -36,10 +42,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import com.alvarotc.brake.Busy
 import com.alvarotc.brake.ui.components.LocalRingClock
-import com.alvarotc.brake.ui.components.drawGlyph
 import com.alvarotc.brake.ui.components.formatElapsed
 import com.alvarotc.brake.ui.components.tapPhase
-import com.alvarotc.brake.ui.theme.Ink
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -68,8 +72,6 @@ import com.alvarotc.brake.ui.components.AppTile
 import com.alvarotc.brake.ui.components.CodeField
 import com.alvarotc.brake.ui.components.CountTile
 import com.alvarotc.brake.ui.components.ErrorBlock
-import com.alvarotc.brake.ui.components.Glyph
-import com.alvarotc.brake.ui.components.GlyphIcon
 import com.alvarotc.brake.ui.components.LockRing
 import com.alvarotc.brake.ui.components.LogoMark
 import com.alvarotc.brake.ui.components.PillKind
@@ -80,10 +82,10 @@ import com.alvarotc.brake.ui.components.BrakeGroup
 import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.StatusPill
 import com.alvarotc.brake.ui.components.lockVisual
-import com.alvarotc.brake.ui.theme.OnFlood
+import com.alvarotc.brake.ui.theme.FloodSoft
+import com.alvarotc.brake.ui.theme.Marigold
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
-import com.alvarotc.brake.ui.theme.Volt
 import com.alvarotc.brake.ui.theme.White
 
 @Composable
@@ -269,11 +271,14 @@ private fun RingCenter(s: LockState, busy: Busy, state: UiState, elapsed: Long?,
                 }
             }
             LockState.LOCKED_APP, LockState.LOCKED_NFC -> if (pausedUntil != null) {
-                GlyphIcon(Glyph.Unlock, Volt, 26.dp)
+                PhIcon(Ph.LockOpen, c.mark, 24.dp)
                 Text(StatsFormat.remaining(pausedUntil - nowMs), color = White, style = BrakeType.timer)
-                Text("paused, back at ${StatsFormat.clock(pausedUntil, zone)}", color = OnFlood, style = BrakeType.label)
+                Text("paused, back at ${StatsFormat.clock(pausedUntil, zone)}", color = FloodSoft, style = BrakeType.label)
             } else {
-                GlyphIcon(if (s == LockState.LOCKED_APP) Glyph.Phone else Glyph.Card, Volt, if (elapsed != null) 26.dp else 34.dp)
+                PhIcon(
+                    if (s == LockState.LOCKED_APP) Ph.Phone else Ph.Key,
+                    if (s == LockState.LOCKED_APP) c.mark else Marigold, if (elapsed != null) 24.dp else 32.dp,
+                )
                 val snap = state.snapshot
                 val endsAt = snap.lockEndsAtMillis
                 val lockedAt = snap.lockedAtMillis
@@ -282,15 +287,15 @@ private fun RingCenter(s: LockState, busy: Busy, state: UiState, elapsed: Long?,
                     val left = endsAt - (lockedAt + elapsed)
                     if (left > 0) {
                         Text(StatsFormat.remaining(left), color = White, style = BrakeType.timer)
-                        Text("left, until ${StatsFormat.clock(endsAt, zone)}", color = OnFlood, style = BrakeType.label)
+                        Text("left, until ${StatsFormat.clock(endsAt, zone)}", color = FloodSoft, style = BrakeType.label)
                     } else {
                         Text("Ending", color = White, style = BrakeType.ringTitle)
-                        Text("one moment", color = OnFlood, style = BrakeType.label)
+                        Text("one moment", color = FloodSoft, style = BrakeType.label)
                     }
                 } else {
                     if (elapsed != null) Text(formatElapsed(elapsed), color = White, style = BrakeType.timer)
                     else Text("Locked", color = White, style = BrakeType.ringTitle)
-                    Text(if (s == LockState.LOCKED_APP) "from the app" else "by your card", color = OnFlood, style = BrakeType.label)
+                    Text(if (s == LockState.LOCKED_APP) "from the app" else "by your card", color = FloodSoft, style = BrakeType.label)
                 }
             }
         }
@@ -303,13 +308,14 @@ private fun CardHint() {
     val c = Brake.colors
     val clock = LocalRingClock.current
     val card = androidx.compose.ui.unit.DpSize(64.dp, 40.dp)
+    val nfc = androidx.compose.ui.res.painterResource(Ph.Contactless)
     Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(120.dp)) {
             val frame = tapPhase(if (clock == null) 0.55f else (clock.value % BrakeMotion.HINT_LOOP) / BrakeMotion.HINT_LOOP)
             val center = Offset(size.width / 2f, size.height / 2f)
             // the mark the card lands on
             translate(center.x - 14.dp.toPx(), center.y - 14.dp.toPx()) {
-                drawGlyph(Glyph.Nfc, c.muted, 2.2f, side = 28.dp.toPx())
+                drawPh(nfc, c.muted, 28.dp.toPx())
             }
             if (clock != null && frame.ping >= 0f) {
                 val e = BrakeMotion.EaseOut.transform(frame.ping)
@@ -327,9 +333,9 @@ private fun CardHint() {
                     scaleX = f.scale
                     scaleY = f.scale
                 }
-                .background(Volt, RoundedCornerShape(8.dp)),
+                .background(Marigold, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center,
-        ) { GlyphIcon(Glyph.CardSolid, Ink, 22.dp) }
+        ) { PhIcon(Ph.Key, OnMarigold, 24.dp) }
     }
 }
 
@@ -359,7 +365,7 @@ private fun UnlockedLow(state: UiState, vm: MainViewModel, onCustomDuration: () 
         BrakeChip(if (custom) StatsFormat.compact(picked!!) else "Custom", selected = custom, onClick = onCustomDuration)
     }
     androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
-    BrakeButton(if (picked == null) "Lock now" else "Lock for ${StatsFormat.compact(picked)}", vm::lockFromApp, big = true, block = true, glyph = Glyph.Lock, enabled = state.busy == Busy.NONE)
+    BrakeButton(if (picked == null) "Lock now" else "Lock for ${StatsFormat.compact(picked)}", vm::lockFromApp, big = true, block = true, icon = Ph.Lock, enabled = state.busy == Busy.NONE)
 }
 
 @Composable
@@ -386,7 +392,7 @@ private fun PauseControl(state: UiState, vm: MainViewModel, nowMs: Long) {
     val c = Brake.colors
     val denial = PauseRules.denial(snap, nowMs, java.time.ZoneId.systemDefault())?.first
     BrakeButton(
-        "Pause 5 min", vm::startPause, kind = ButtonKind.OnFloodDeep, block = true, glyph = Glyph.Unlock,
+        "Pause 5 min", vm::startPause, kind = ButtonKind.Secondary, block = true, icon = Ph.LockOpen,
         enabled = denial == null && state.busy == Busy.NONE,
     )
     val why = when (denial) {
@@ -407,23 +413,22 @@ private fun LockedAppLow(state: UiState, vm: MainViewModel, nowMs: Long) {
         // A lock with an end ends on its own. The app has no button for it; the card can end it early.
         val scheduled = state.snapshot.lockOrigin == LockOrigin.SCHEDULE
         val hasCard = state.snapshot.card != null
-        Row(
-            Modifier.fillMaxWidth().background(c.surface, com.alvarotc.brake.ui.components.RowShape).padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GlyphIcon(Glyph.Lock, Volt, 28.dp)
-            Column {
-                val at = StatsFormat.clock(endsAt, java.time.ZoneId.systemDefault())
-                Text(if (scheduled) "Scheduled, until $at" else "Unlocks itself at $at", color = c.text, style = BrakeType.value.copy(fontSize = 17.sp))
-                Text(
-                    if (hasCard) "Tap your card to end it early. The app can't." else "The app can't end it early.",
-                    color = c.muted, style = BrakeType.bodySmall,
-                )
+        BrakePanel {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
+                PhIcon(Ph.Lock, c.mark, 28.dp)
+                Column {
+                    val at = StatsFormat.clock(endsAt, java.time.ZoneId.systemDefault())
+                    Text(if (scheduled) "Scheduled, until $at" else "Unlocks itself at $at", color = c.text, style = BrakeType.subtitle)
+                    Text(
+                        if (hasCard) "Tap your card to end it early. The app can't." else "The app can't end it early.",
+                        color = c.muted, style = BrakeType.bodySmall,
+                    )
+                }
             }
         }
         return
     }
-    BrakeButton("Unlock", vm::unlockFromApp, kind = ButtonKind.OnFlood, big = true, block = true, glyph = Glyph.Unlock, enabled = state.busy == Busy.NONE)
+    BrakeButton("Unlock", vm::unlockFromApp, kind = ButtonKind.Primary, big = true, block = true, icon = Ph.LockOpen, enabled = state.busy == Busy.NONE)
     if (state.snapshot.card != null) {
         Text("Or tap your card. Either one opens this lock.", Modifier.fillMaxWidth(), color = c.muted, style = BrakeType.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
@@ -436,14 +441,13 @@ private fun LockedCardLow(state: UiState, vm: MainViewModel, nowMs: Long) {
     var code by rememberSaveable { mutableStateOf("") }
     PausedSummary(state)
     PauseControl(state, vm, nowMs)
-    Row(
-        Modifier.fillMaxWidth().background(c.surface, com.alvarotc.brake.ui.components.RowShape).padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        GlyphIcon(Glyph.Card, Volt, 34.dp)
-        Column {
-            Text("Only your card can unlock", color = c.text, style = BrakeType.value.copy(fontSize = 17.sp))
-            Text("Tap it to the back of the phone. The app can't open this.", color = c.muted, style = BrakeType.bodySmall)
+    BrakePanel {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
+            PhIcon(Ph.Key, Marigold, 32.dp)
+            Column {
+                Text("Only your card can unlock", color = c.text, style = BrakeType.subtitle)
+                Text("Tap it to the back of the phone. The app can't open this.", color = c.muted, style = BrakeType.bodySmall)
+            }
         }
     }
     AnimatedVisibility(
@@ -451,22 +455,19 @@ private fun LockedCardLow(state: UiState, vm: MainViewModel, nowMs: Long) {
         enter = fadeIn(tween(BrakeMotion.CROSSFADE)) + expandVertically(tween(BrakeMotion.CROSSFADE, easing = BrakeMotion.EaseOut)),
         exit = fadeOut(tween(120)) + shrinkVertically(tween(BrakeMotion.CROSSFADE, easing = BrakeMotion.EaseOut)),
     ) {
-        Column(
-            Modifier.fillMaxWidth().background(c.surfaceHigh, com.alvarotc.brake.ui.components.RowShape).padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        BrakePanel(color = c.surfaceHigh, verticalArrangement = Arrangement.spacedBy(Space.s)) {
             Text("Emergency code", color = c.text, style = BrakeType.chip)
             CodeField(code, { code = it }, "XXXX-XXXX-XXXX")
             BrakeButton(
                 "Unlock with code", { vm.unlockWithCode(code); code = "" },
-                kind = ButtonKind.OnFloodDeep, enabled = code.isNotBlank(), block = true,
+                kind = ButtonKind.Primary, enabled = code.isNotBlank(), block = true,
             )
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         BrakeButton(
             if (expanded) "Hide emergency code" else "Use an emergency code",
-            { expanded = !expanded }, kind = ButtonKind.QuietOnFlood,
+            { expanded = !expanded }, kind = ButtonKind.Quiet,
         )
     }
 }

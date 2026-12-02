@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -35,7 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.R
 import com.alvarotc.brake.ui.theme.Brake
-import com.alvarotc.brake.ui.theme.Volt
+import com.alvarotc.brake.ui.theme.Marigold
 import kotlin.math.PI
 
 private fun mix(a: Float, b: Float, f: Float) = a + (b - a) * f
@@ -66,6 +67,10 @@ fun LockRing(
     )
     val coreApp by animateFloatAsState(if (style == RingStyle.Closed) 1f else 0f, tween(BrakeMotion.SEAL), label = "coreApp")
     val coreCard by animateFloatAsState(if (style == RingStyle.Sealed) 1f else 0f, tween(BrakeMotion.SEAL), label = "coreCard")
+    // Blue (white on the flood) is the app, marigold is the key. Keep the tone while the ring opens again.
+    val keyed = remember { booleanArrayOf(false) }
+    if (style != RingStyle.Waiting) keyed[0] = style == RingStyle.Sealed
+    val lockTone = if (keyed[0]) Marigold else colors.accentText
     val idleTrack = colors.line
     val idleArc = colors.muted
 
@@ -85,16 +90,16 @@ fun LockRing(
             val closedNow = closed
             // field track
             drawCircle(lerp(idleTrack, Color.White.copy(alpha = 0.28f), closedNow), 100f * u, c, style = Stroke(1.5f * u))
-            if (sealed > 0.001f) drawCircle(Volt.copy(alpha = sealed), 114f * u, c, style = Stroke(2f * u))
-            if (coreCard > 0.001f) drawCircle(Volt.copy(alpha = 0.12f * coreCard), 84f * u, c, style = Fill)
+            if (sealed > 0.001f) drawCircle(Marigold.copy(alpha = sealed), 114f * u, c, style = Stroke(2f * u))
+            if (coreCard > 0.001f) drawCircle(Marigold.copy(alpha = 0.12f * coreCard), 84f * u, c, style = Fill)
             if (coreApp > 0.001f) {
                 val circ = (2 * PI * 84f * u).toFloat()
                 drawCircle(
-                    Volt.copy(alpha = coreApp), 84f * u, c,
+                    lockTone.copy(alpha = coreApp), 84f * u, c,
                     style = Stroke(1.5f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.005f * circ, 0.03f * circ))),
                 )
             }
-            drawMainArc(c, 100f * u, u, closedNow, lerp(idleArc, Volt, closedNow))
+            drawMainArc(c, 100f * u, u, closedNow, lerp(idleArc, lockTone, closedNow))
         }
         if (style != RingStyle.Waiting) content()
     }

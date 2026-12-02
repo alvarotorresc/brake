@@ -1,5 +1,6 @@
 package com.alvarotc.brake.ui.screens
 
+import com.alvarotc.brake.ui.components.BrakePanel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,10 +64,7 @@ fun SetupScreen(state: UiState, vm: MainViewModel, onConnect: () -> Unit, modifi
                 color = c.muted, style = BrakeType.body,
             )
             SelectionContainer {
-                Text(
-                    PROVISION_COMMAND, color = c.text, style = BrakeType.code,
-                    modifier = Modifier.fillMaxWidth().background(c.surface, RowShape).padding(16.dp),
-                )
+                BrakePanel { Text(PROVISION_COMMAND, color = c.text, style = BrakeType.code) }
             }
             Text("See the README for details.", color = c.muted, style = BrakeType.bodySmall)
         }

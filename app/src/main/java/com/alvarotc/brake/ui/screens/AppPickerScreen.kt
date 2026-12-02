@@ -1,5 +1,11 @@
 package com.alvarotc.brake.ui.screens
 
+import com.alvarotc.brake.ui.components.brakeToggleRow
+import com.alvarotc.brake.ui.theme.Space
+import com.alvarotc.brake.ui.components.panelSlice
+import com.alvarotc.brake.ui.components.BrakeDivider
+import com.alvarotc.brake.ui.components.PhIcon
+import com.alvarotc.brake.ui.components.Ph
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,8 +38,6 @@ import com.alvarotc.brake.UiState
 import com.alvarotc.brake.core.ScheduleFormat
 import com.alvarotc.brake.core.isLocked
 import com.alvarotc.brake.ui.components.AppTile
-import com.alvarotc.brake.ui.components.Glyph
-import com.alvarotc.brake.ui.components.GlyphIcon
 import com.alvarotc.brake.ui.components.PillKind
 import com.alvarotc.brake.ui.components.SettingRow
 import com.alvarotc.brake.ui.components.BrakeCheck
@@ -49,7 +53,7 @@ fun BackHeader(title: String, onBack: () -> Unit) {
     val c = Brake.colors
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).brakeClickable(onBack).semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
-            GlyphIcon(Glyph.Back, c.text, 24.dp)
+            PhIcon(Ph.CaretLeft, c.text, 24.dp)
         }
         Text(title, color = c.text, style = BrakeType.title, maxLines = 1)
     }
@@ -121,20 +125,15 @@ fun AppPickerScreen(
             itemsIndexed(state.apps, key = { _, a -> a.packageName }) { i, app ->
                 val first = i == 0
                 val last = i == state.apps.lastIndex
-                val shape = RoundedCornerShape(
-                    topStart = if (first) 20.dp else 0.dp, topEnd = if (first) 20.dp else 0.dp,
-                    bottomStart = if (last) 20.dp else 0.dp, bottomEnd = if (last) 20.dp else 0.dp,
-                )
                 val on = app.packageName in profile.apps
+                Column(Modifier.fillMaxWidth().panelSlice(first, last)) {
+                if (!first) BrakeDivider()
                 Row(
                     Modifier.fillMaxWidth()
-                        .brakeClickable({ vm.toggleApp(profile.id, app.packageName, !on) }, enabled = !locked, role = Role.Checkbox, shape = shape, pressScale = 0.99f)
-                        .background(c.surface)
-                        .then(hairline(c)?.let { Modifier.border(it, shape) } ?: Modifier)
-                        .drawBehind { if (!first) drawLine(c.line, Offset(16.dp.toPx(), 0f), Offset(size.width - 16.dp.toPx(), 0f), 1.dp.toPx()) }
+                        .brakeToggleRow(on, enabled = !locked) { vm.toggleApp(profile.id, app.packageName, it) }
                         .alpha(if (locked) 0.6f else 1f)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.m),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AppTile(app.packageName)
@@ -143,6 +142,7 @@ fun AppPickerScreen(
                         Text(app.packageName, color = c.muted, style = BrakeType.label, maxLines = 1)
                     }
                     BrakeCheck(on)
+                }
                 }
             }
         }

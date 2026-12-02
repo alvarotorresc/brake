@@ -32,8 +32,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.ui.theme.Brake
+import com.alvarotc.brake.ui.theme.Radius
+import com.alvarotc.brake.ui.theme.Space
 
-private val SheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+private val SheetShape = Radius.Sheet
 
 /**
  * Bottom sheet host. [item] non-null shows the sheet (500 ms in, 300 ms out, drawer curve, scrim 400 ms).
@@ -87,10 +89,9 @@ fun <T : Any> BrakeSheetHost(
                 .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
+                .padding(start = Space.screen, end = Space.screen, top = Space.section, bottom = Space.section),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).background(c.line, RoundedCornerShape(2.dp)))
-            Box(Modifier.size(20.dp))
+            // No drag handle: the sheet does not follow a finger, so a grabber would promise something it does not do.
             content(current)
         }
     }
