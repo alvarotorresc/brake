@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
@@ -22,12 +23,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.Busy
 import com.alvarotc.brake.MainViewModel
 import com.alvarotc.brake.Pending
+import com.alvarotc.brake.R
 import com.alvarotc.brake.UiState
 import com.alvarotc.brake.core.LockState
 import com.alvarotc.brake.core.StatsFormat
@@ -92,12 +95,14 @@ fun HomeHero(
             // Cobalt on paper, lighter cobalt on graphite, white on the flood: the accent role already does that.
             bodyColor = colors.accent,
             shackleColor = Marigold,
-            description = when {
-                pausedUntil != null -> "Paused, apps open"
-                ls == LockState.UNLOCKED -> "Unlocked, waiting for a card"
-                ls == LockState.LOCKED_APP -> "Locked from the app"
-                else -> "Locked by card, sealed"
-            },
+            description = stringResource(
+                when {
+                    pausedUntil != null -> R.string.home_hero_paused_desc
+                    ls == LockState.UNLOCKED -> R.string.home_hero_unlocked_desc
+                    ls == LockState.LOCKED_APP -> R.string.home_hero_locked_app_desc
+                    else -> R.string.home_hero_locked_key_desc
+                },
+            ),
             size = size,
         )
         AnimatedContent(
@@ -115,32 +120,33 @@ fun HomeHero(
                 Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 when (k) {
-                    CaptionKind.Ready -> Text("Tap your card to lock", color = colors.text, style = BrakeType.row)
-                    CaptionKind.NoNfc -> Caption("No NFC", "on this phone")
+                    CaptionKind.Ready -> Text(stringResource(R.string.home_tap_to_lock), color = colors.text, style = BrakeType.row)
+                    CaptionKind.NoNfc -> Caption(R.string.home_no_nfc, R.string.home_no_nfc_sub)
                     CaptionKind.NfcOff -> {
-                        Caption("NFC is off", "turn it on to lock")
-                        BrakeButton("Open NFC settings", { openNfcSettings(context) }, Modifier.padding(top = 8.dp), icon = Ph.Contactless)
+                        Caption(R.string.home_nfc_off, R.string.home_nfc_off_sub)
+                        BrakeButton(stringResource(R.string.home_open_nfc_settings), { openNfcSettings(context) }, Modifier.padding(top = 8.dp), icon = Ph.Contactless)
                     }
                     CaptionKind.NoCard -> {
-                        Caption("No card yet", "pair one to lock with a tap")
-                        BrakeButton("Pair a card", { vm.setPending(Pending.PAIR) }, Modifier.padding(top = 8.dp), icon = Ph.Key)
+                        Caption(R.string.home_no_key, R.string.home_no_key_sub)
+                        BrakeButton(stringResource(R.string.home_pair_key), { vm.setPending(Pending.PAIR) }, Modifier.padding(top = 8.dp), icon = Ph.Key)
                     }
-                    CaptionKind.Busy -> Caption(if (state.busy == Busy.LOCKING) "Locking" else "Unlocking", "one moment")
+                    CaptionKind.Busy -> Caption(if (state.busy == Busy.LOCKING) R.string.home_locking else R.string.home_unlocking, R.string.home_one_moment)
                     CaptionKind.Paused -> if (pausedUntil != null) {
                         Text(StatsFormat.remaining(pausedUntil - nowMs), color = colors.text, style = BrakeType.timer)
-                        Text("paused, back at ${StatsFormat.clock(pausedUntil, zone)}", color = colors.muted, style = BrakeType.label)
+                        Text(stringResource(R.string.home_paused_back, StatsFormat.clock(pausedUntil, zone)), color = colors.muted, style = BrakeType.label)
                     }
                     CaptionKind.Timed -> if (endsAt != null && msLeft != null) {
                         Text(StatsFormat.remaining(msLeft), color = colors.text, style = BrakeType.timer)
-                        Text("left, until ${StatsFormat.clock(endsAt, zone)}", color = colors.muted, style = BrakeType.label)
+                        Text(stringResource(R.string.home_timed_left, StatsFormat.clock(endsAt, zone)), color = colors.muted, style = BrakeType.label)
                     }
-                    CaptionKind.Ending -> Caption("Ending", "one moment")
+                    CaptionKind.Ending -> Caption(R.string.home_ending, R.string.home_one_moment)
                     CaptionKind.Locked -> {
-                        val since = snap.lockedAtMillis?.let { "since ${StatsFormat.clock(it, zone)}" }
-                        Text("Locked", color = colors.text, style = BrakeType.ringTitle)
-                        if (since != null) {
+                        val sinceClock = snap.lockedAtMillis?.let { StatsFormat.clock(it, zone) }
+                        Text(stringResource(R.string.home_locked), color = colors.text, style = BrakeType.ringTitle)
+                        if (sinceClock != null) {
                             Text(
-                                if (elapsed != null) "$since, ${formatElapsed(elapsed)}" else since,
+                                if (elapsed != null) stringResource(R.string.home_since_elapsed, sinceClock, formatElapsed(elapsed))
+                                else stringResource(R.string.home_since, sinceClock),
                                 color = colors.muted, style = BrakeType.label, textAlign = TextAlign.Center,
                             )
                         }
@@ -152,10 +158,10 @@ fun HomeHero(
 }
 
 @Composable
-private fun Caption(title: String, sub: String) {
+private fun Caption(@StringRes title: Int, @StringRes sub: Int) {
     val c = Brake.colors
-    Text(title, color = c.text, style = BrakeType.ringTitle)
-    Text(sub, Modifier.widthIn(max = 240.dp), color = c.muted, style = BrakeType.label, textAlign = TextAlign.Center)
+    Text(stringResource(title), color = c.text, style = BrakeType.ringTitle)
+    Text(stringResource(sub), Modifier.widthIn(max = 240.dp), color = c.muted, style = BrakeType.label, textAlign = TextAlign.Center)
 }
 
 /** Opens the system NFC page; a phone without that screen gets the wireless settings instead. */

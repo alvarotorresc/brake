@@ -1,5 +1,7 @@
 package com.alvarotc.brake.core
 
+import com.alvarotc.brake.R
+
 /** Why [AdbConnector.ensureConnected] did not end up connected. Every failure leaves the lock state untouched. */
 sealed interface AdbOutcome {
     /** A live connection (cached or new). */
@@ -86,18 +88,14 @@ class AdbConnector(private val env: AdbEnv) {
 }
 
 /** User-facing text for a failed connection. [unlocking] picks the verb. */
-fun AdbOutcome.describe(unlocking: Boolean): String {
-    val verb = if (unlocking) "unlock" else "lock"
-    return when (this) {
-        AdbOutcome.Connected -> "Connected."
-        AdbOutcome.NoWifi -> "Connect to Wi-Fi to $verb."
-        AdbOutcome.WirelessDebuggingOff -> "Turn on Wireless debugging (Developer options) to $verb."
-        AdbOutcome.WirelessDebuggingReverted ->
-            "Wireless debugging switched itself off. Turn it on once on this Wi-Fi network and allow it, then try again."
-        AdbOutcome.DiscoveryTimeout -> "Wireless debugging didn't answer. Try again."
-        AdbOutcome.NeedsPairing -> "Brake lost its pairing. Pair again in Settings."
-        is AdbOutcome.Failed -> "Could not reach Wireless debugging: $detail"
-    }
+fun AdbOutcome.describe(unlocking: Boolean): UiText = when (this) {
+    AdbOutcome.Connected -> uiText(R.string.adb_connected)
+    AdbOutcome.NoWifi -> uiText(if (unlocking) R.string.adb_no_wifi_unlock else R.string.adb_no_wifi_lock)
+    AdbOutcome.WirelessDebuggingOff -> uiText(if (unlocking) R.string.adb_debugging_off_unlock else R.string.adb_debugging_off_lock)
+    AdbOutcome.WirelessDebuggingReverted -> uiText(R.string.adb_debugging_reverted)
+    AdbOutcome.DiscoveryTimeout -> uiText(R.string.adb_discovery_timeout)
+    AdbOutcome.NeedsPairing -> uiText(R.string.adb_needs_pairing)
+    is AdbOutcome.Failed -> uiText(R.string.adb_failed, detail)
 }
 
 class AdbUnavailableException(val outcome: AdbOutcome, unlocking: Boolean) :

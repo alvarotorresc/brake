@@ -15,31 +15,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.MainViewModel
+import com.alvarotc.brake.R
 import com.alvarotc.brake.UiState
 import com.alvarotc.brake.core.DomainList
-import com.alvarotc.brake.help.Concept
-import com.alvarotc.brake.help.Explainers
 import com.alvarotc.brake.core.Profile
 import com.alvarotc.brake.core.Section
 import com.alvarotc.brake.core.SectionTable
 import com.alvarotc.brake.core.isLocked
 import com.alvarotc.brake.core.with
+import com.alvarotc.brake.help.Concept
+import com.alvarotc.brake.help.Explainers
+import com.alvarotc.brake.ui.components.BrakeButton
+import com.alvarotc.brake.ui.components.BrakeGroup
+import com.alvarotc.brake.ui.components.BrakeSwitch
 import com.alvarotc.brake.ui.components.ButtonKind
 import com.alvarotc.brake.ui.components.CodeField
 import com.alvarotc.brake.ui.components.GroupLabel
 import com.alvarotc.brake.ui.components.SettingRow
-import com.alvarotc.brake.ui.components.BrakeButton
-import com.alvarotc.brake.ui.components.BrakeGroup
-import com.alvarotc.brake.ui.components.BrakeSwitch
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
 
 /** One muted line under a group: what it needs or costs, from the explainer table. */
 @Composable
 private fun HelperText(concept: Concept) {
-    val text = Explainers.of(concept).helper ?: return
+    val text = Explainers.of(concept).helper?.let { stringResource(it) } ?: return
     Text(text, Modifier.padding(start = 4.dp, top = 6.dp), color = Brake.colors.muted, style = BrakeType.bodySmall)
 }
 
@@ -47,7 +49,7 @@ private fun HelperText(concept: Concept) {
 @Composable
 fun SectionsGroup(sections: Set<Section>, enabled: Boolean, onChange: (Set<Section>) -> Unit) {
     Column {
-        GroupLabel("Sections", info = Concept.SECTIONS)
+        GroupLabel(stringResource(R.string.blocked_sections), info = Concept.SECTIONS)
         BrakeGroup {
             Section.entries.forEachIndexed { i, section ->
                 val label = SectionTable.label(section)
@@ -77,11 +79,11 @@ fun WebsitesGroup(domains: Set<String>, enabled: Boolean, onChange: (Set<String>
         }
     }
     Column {
-        GroupLabel("Websites", info = Concept.WEBSITES)
+        GroupLabel(stringResource(R.string.blocked_websites), info = Concept.WEBSITES)
         BrakeGroup {
             domains.sorted().forEachIndexed { i, domain ->
                 SettingRow(domain, onClick = { onChange(domains - domain) }, enabled = enabled, divider = i > 0, trailing = {
-                    Text("Remove", color = c.muted, style = BrakeType.value)
+                    Text(stringResource(R.string.blocked_remove), color = c.muted, style = BrakeType.value)
                 })
             }
             if (enabled) {
@@ -91,14 +93,14 @@ fun WebsitesGroup(domains: Set<String>, enabled: Boolean, onChange: (Set<String>
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CodeField(text, { text = it; invalid = false }, "example.com", Modifier.weight(1f), mono = false, url = true)
-                    BrakeButton("Add", add, kind = ButtonKind.Secondary, enabled = text.isNotBlank())
+                    BrakeButton(stringResource(R.string.blocked_add), add, kind = ButtonKind.Secondary, enabled = text.isNotBlank())
                 }
             }
         }
         if (invalid) {
-            Text("That is not a valid website.", Modifier.padding(start = 4.dp, top = 6.dp), color = c.danger, style = BrakeType.bodySmall)
+            Text(stringResource(R.string.blocked_invalid), Modifier.padding(start = 4.dp, top = 6.dp), color = c.danger, style = BrakeType.bodySmall)
         } else if (domains.isEmpty()) {
-            Text("No websites blocked.", Modifier.padding(start = 4.dp, top = 6.dp), color = c.muted, style = BrakeType.bodySmall)
+            Text(stringResource(R.string.blocked_none), Modifier.padding(start = 4.dp, top = 6.dp), color = c.muted, style = BrakeType.bodySmall)
         }
         HelperText(Concept.WEBSITES)
     }
@@ -111,14 +113,13 @@ fun AlwaysBlockedScreen(state: UiState, vm: MainViewModel, onBack: () -> Unit, m
     val snap = state.snapshot
     val locked = snap.state.isLocked
     Column(modifier.fillMaxSize()) {
-        BackHeader("Always blocked", onBack)
+        BackHeader(stringResource(R.string.settings_always_blocked), onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                if (locked) "Locked. These can't change until you unlock."
-                else "Blocked all the time, locked or not. Use it to keep YouTube without Shorts.",
+                stringResource(if (locked) R.string.blocked_always_locked else R.string.blocked_always_note),
                 color = c.muted, style = BrakeType.body,
             )
             SectionsGroup(snap.alwaysSections, !locked, vm::setAlwaysSections)

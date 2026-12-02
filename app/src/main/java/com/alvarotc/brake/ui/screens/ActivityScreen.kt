@@ -1,5 +1,6 @@
 package com.alvarotc.brake.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -43,32 +44,36 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alvarotc.brake.BuildConfig
+import com.alvarotc.brake.R
 import com.alvarotc.brake.core.ChartAxis
+import com.alvarotc.brake.core.EmptyState
 import com.alvarotc.brake.core.LockState
 import com.alvarotc.brake.core.LockVia
 import com.alvarotc.brake.core.Ongoing
-import com.alvarotc.brake.BuildConfig
-import com.alvarotc.brake.ui.components.brakePanelSurface
 import com.alvarotc.brake.core.RecentSession
 import com.alvarotc.brake.core.SampleGenerator
+import com.alvarotc.brake.core.ScheduleFormat
 import com.alvarotc.brake.core.Snapshot
 import com.alvarotc.brake.core.Stats
 import com.alvarotc.brake.core.StatsFilter
 import com.alvarotc.brake.core.StatsFormat
 import com.alvarotc.brake.core.isLocked
-import com.alvarotc.brake.core.EmptyState
+import com.alvarotc.brake.i18n.asString
 import com.alvarotc.brake.ui.components.BrakeChip
-import com.alvarotc.brake.ui.components.EmptyStateView
 import com.alvarotc.brake.ui.components.BrakeMotion
+import com.alvarotc.brake.ui.components.EmptyStateView
 import com.alvarotc.brake.ui.components.brakeClickable
+import com.alvarotc.brake.ui.components.brakePanelSurface
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeColors
 import com.alvarotc.brake.ui.theme.BrakeType
@@ -81,12 +86,11 @@ private const val RECENT_COUNT = 20
 private const val BARS_GROW_MS = 600
 private val CHART_TOP_PAD = 20.dp
 private val CHART_PLOT_HEIGHT = 150.dp
-private val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-
+@StringRes
 private fun StatsFilter.label() = when (this) {
-    StatsFilter.ALL -> "All"
-    StatsFilter.CARD -> "Card"
-    StatsFilter.APP -> "App"
+    StatsFilter.ALL -> R.string.activity_filter_all
+    StatsFilter.CARD -> R.string.activity_filter_key
+    StatsFilter.APP -> R.string.activity_filter_app
 }
 
 private fun BrakeColors.viaColor(via: LockVia): Color = if (via == LockVia.CARD) tide else tideAlt
@@ -124,19 +128,19 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
     }
 
     Column(modifier.fillMaxSize()) {
-        AppBar("Activity", page = true)
+        AppBar(stringResource(R.string.nav_activity), page = true)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             if (showSample) SampleTag(Modifier.padding(top = 8.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatsFilter.values().forEach { f -> BrakeChip(f.label(), selected = f == filter, onClick = { filter = f }, small = true) }
+                StatsFilter.values().forEach { f -> BrakeChip(stringResource(f.label()), selected = f == filter, onClick = { filter = f }, small = true) }
             }
             WeekChart(stats, filter, Modifier.padding(top = 20.dp))
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatBox("Today", StatsFormat.duration(stats.today.millis(filter)), Modifier.weight(1f))
-                StatBox("This week", StatsFormat.duration(stats.thisWeek.millis(filter)), Modifier.weight(1f))
-                StatBox("Streak", StatsFormat.streak(stats.streak(filter)), Modifier.weight(1f))
+                StatBox(stringResource(R.string.fmt_today), StatsFormat.duration(stats.today.millis(filter)), Modifier.weight(1f))
+                StatBox(stringResource(R.string.activity_this_week), StatsFormat.duration(stats.thisWeek.millis(filter)), Modifier.weight(1f))
+                StatBox(stringResource(R.string.activity_streak), StatsFormat.streak(stats.streak(filter)).asString(), Modifier.weight(1f))
             }
-            Text("Recent sessions", Modifier.padding(top = 28.dp), color = c.text, style = BrakeType.title)
+            Text(stringResource(R.string.activity_recent), Modifier.padding(top = 28.dp), color = c.text, style = BrakeType.title)
             val recent = stats.recent(RECENT_COUNT)
             if (recent.isEmpty()) {
                 EmptyStateView(EmptyState.ACTIVITY, Modifier.padding(top = 8.dp))
@@ -148,7 +152,7 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
             }
             if (BuildConfig.DEBUG) {
                 Text(
-                    if (sampleOn) "Show real data" else "Show sample data",
+                    stringResource(if (sampleOn) R.string.activity_show_real else R.string.activity_show_sample),
                     Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp).heightIn(min = 44.dp)
                         .brakeClickable({ sampleOn = !sampleOn }, role = Role.Switch)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -169,7 +173,7 @@ private fun SampleTag(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(Modifier.size(8.dp).background(c.accent, CircleShape))
-        Text("Sample data", color = c.text, style = BrakeType.nav)
+        Text(stringResource(R.string.activity_sample), color = c.text, style = BrakeType.nav)
     }
 }
 
@@ -235,11 +239,12 @@ private fun WeekChart(stats: Stats, filter: StatsFilter, modifier: Modifier) {
         with(density) { widest.toDp() } + 8.dp
     }
     val description = remember(stats, filter) {
-        stats.week.mapIndexed { i, d -> "${dayNames[i]} ${StatsFormat.duration(d.millis(filter))}" }.joinToString(", ")
+        stats.week.mapIndexed { i, d -> "${ScheduleFormat.dayShort(java.time.DayOfWeek.of(i + 1))} ${StatsFormat.duration(d.millis(filter))}" }.joinToString(", ")
     }
 
+    val chartDescription = stringResource(R.string.activity_chart_desc, description)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(CHART_TOP_PAD + CHART_PLOT_HEIGHT).clearAndSetSemantics { contentDescription = "Locked time per day. $description" }) {
+        Canvas(Modifier.fillMaxWidth().height(CHART_TOP_PAD + CHART_PLOT_HEIGHT).clearAndSetSemantics { contentDescription = chartDescription }) {
             val left0 = axisWidth.toPx()
             val gap = 10.dp.toPx()
             val n = stats.week.size
@@ -310,12 +315,12 @@ private fun SessionRow(s: RecentSession, today: java.time.LocalDate, zone: ZoneI
         }.padding(vertical = 12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(StatsFormat.dayLabel(date, today), Modifier.weight(1f), color = c.text, style = BrakeType.row)
+            Text(StatsFormat.dayLabel(date, today).asString(), Modifier.weight(1f), color = c.text, style = BrakeType.row)
             Text(StatsFormat.duration(s.endMillis - s.startMillis), color = c.text, style = BrakeType.code)
         }
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "${StatsFormat.timeRange(s.startMillis, if (s.ongoing) null else s.endMillis, zone)} · ${s.profileName}",
+                "${StatsFormat.timeRange(s.startMillis, if (s.ongoing) null else s.endMillis, zone).asString()} · ${s.profileName}",
                 Modifier.weight(1f), color = c.muted, style = BrakeType.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             ViaTag(s.via)
@@ -332,6 +337,6 @@ private fun ViaTag(via: LockVia) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
-        Text(if (via == LockVia.CARD) "Card" else "App", color = c.text, style = BrakeType.nav)
+        Text(stringResource(if (via == LockVia.CARD) R.string.activity_filter_key else R.string.activity_filter_app), color = c.text, style = BrakeType.nav)
     }
 }

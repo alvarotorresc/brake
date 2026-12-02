@@ -1,5 +1,7 @@
 package com.alvarotc.brake.core
 
+import com.alvarotc.brake.i18n.en
+import com.alvarotc.brake.i18n.stringEn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,8 +16,8 @@ class TutorialTest {
 
     @Test fun everyStepHasCopy() {
         TutorialNav.steps.forEach {
-            assertTrue(it.title.isNotBlank())
-            assertTrue(it.body.isNotBlank())
+            assertTrue(stringEn(it.title).isNotBlank())
+            assertTrue(stringEn(it.body).isNotBlank())
         }
     }
 
@@ -23,7 +25,8 @@ class TutorialTest {
     @Test fun callsTheTappedThingAKeyNotACard() {
         TutorialNav.steps.forEach {
             listOf("your card", "the card", "pair a card").forEach { phrase ->
-                assertFalse(it.body, it.body.contains(phrase, ignoreCase = true))
+                val body = stringEn(it.body)
+                assertFalse(body, body.contains(phrase, ignoreCase = true))
             }
         }
     }
@@ -48,14 +51,14 @@ class TutorialTest {
     }
 
     @Test fun primaryButtonHandsOffOnTheLastStep() {
-        assertEquals("Next", TutorialNav.primaryLabel(0, connectionReady = false))
-        assertEquals("Next", TutorialNav.primaryLabel(4, connectionReady = true))
-        assertEquals("Set up connection", TutorialNav.primaryLabel(5, connectionReady = false))
-        assertEquals("Done", TutorialNav.primaryLabel(5, connectionReady = true))
+        assertEquals("Next", stringEn(TutorialNav.primaryLabel(0, connectionReady = false)))
+        assertEquals("Next", stringEn(TutorialNav.primaryLabel(4, connectionReady = true)))
+        assertEquals("Set up connection", stringEn(TutorialNav.primaryLabel(5, connectionReady = false)))
+        assertEquals("Done", stringEn(TutorialNav.primaryLabel(5, connectionReady = true)))
     }
 
     @Test fun progressLabelIsOneBased() {
-        assertEquals("Step 1 of 6", TutorialNav.progressLabel(0))
-        assertEquals("Step 6 of 6", TutorialNav.progressLabel(5))
+        assertEquals("Step 1 of 6", TutorialNav.progressLabel(0).en())
+        assertEquals("Step 6 of 6", TutorialNav.progressLabel(5).en())
     }
 }

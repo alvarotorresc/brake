@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +42,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.R
 import com.alvarotc.brake.core.TutorialNav
+import com.alvarotc.brake.i18n.asString
 import com.alvarotc.brake.ui.components.BrakeButton
 import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.IllustrationView
@@ -82,7 +85,7 @@ fun TutorialScreen(connectionReady: Boolean, onFinish: () -> Unit, modifier: Mod
             StepPage(page, pager, reduce)
         }
         BrakeButton(
-            TutorialNav.primaryLabel(pager.currentPage, connectionReady),
+            stringResource(TutorialNav.primaryLabel(pager.currentPage, connectionReady)),
             onClick = { TutorialNav.next(pager.currentPage)?.let(::goTo) ?: onFinish() },
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 8.dp),
             big = true, block = true,
@@ -95,16 +98,17 @@ fun TutorialScreen(connectionReady: Boolean, onFinish: () -> Unit, modifier: Mod
 private fun TutorialBar(pager: PagerState, onBack: () -> Unit, onSkip: () -> Unit) {
     val c = Brake.colors
     val first = TutorialNav.isFirst(pager.currentPage)
+    val backLabel = stringResource(R.string.a11y_back)
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(Touch.minTouch).alpha(if (first) 0f else 1f)
-                .then(if (first) Modifier.clearAndSetSemantics { } else Modifier.semantics { contentDescription = "Back" })
+                .then(if (first) Modifier.clearAndSetSemantics { } else Modifier.semantics { contentDescription = backLabel })
                 .brakeClickable(onBack, enabled = !first),
             contentAlignment = Alignment.Center,
         ) { PhIcon(Ph.CaretLeft, c.text, 24.dp) }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { StepDots(pager.currentPage) }
         Box(Modifier.height(Touch.minTouch).brakeClickable(onSkip).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            Text("Skip", color = c.text, style = BrakeType.buttonQuiet, textDecoration = TextDecoration.Underline)
+            Text(stringResource(R.string.tut_skip), color = c.text, style = BrakeType.buttonQuiet, textDecoration = TextDecoration.Underline)
         }
     }
 }
@@ -113,9 +117,10 @@ private fun TutorialBar(pager: PagerState, onBack: () -> Unit, onSkip: () -> Uni
 @Composable
 private fun StepDots(current: Int) {
     val c = Brake.colors
+    val progress = TutorialNav.progressLabel(current).asString()
     val reduce = Brake.reduceMotion
     Row(
-        Modifier.clearAndSetSemantics { contentDescription = TutorialNav.progressLabel(current); liveRegion = LiveRegionMode.Polite },
+        Modifier.clearAndSetSemantics { contentDescription = progress; liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -166,7 +171,7 @@ private fun StepPage(page: Int, pager: PagerState, reduce: Boolean) {
         verticalArrangement = Arrangement.Center,
     ) {
         IllustrationView(step.illustration, enter = entered, maxWidth = 320.dp)
-        Text(step.title, Modifier.fillMaxWidth().padding(top = 24.dp), color = c.text, style = BrakeType.page)
-        Text(step.body, Modifier.fillMaxWidth().padding(top = 12.dp), color = c.muted, style = BrakeType.body)
+        Text(stringResource(step.title), Modifier.fillMaxWidth().padding(top = 24.dp), color = c.text, style = BrakeType.page)
+        Text(stringResource(step.body), Modifier.fillMaxWidth().padding(top = 12.dp), color = c.muted, style = BrakeType.body)
     }
 }

@@ -3,6 +3,7 @@ package com.alvarotc.brake.ui
 import com.alvarotc.brake.R
 import com.alvarotc.brake.core.EmptyState
 import com.alvarotc.brake.core.Illustration
+import com.alvarotc.brake.i18n.stringEn
 import com.alvarotc.brake.ui.components.res
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -39,7 +40,7 @@ class IllustrationResTest {
         assertEquals(5, EmptyState.entries.size)
         assertEquals(5, EmptyState.entries.map { it.illustration }.toSet().size)
         EmptyState.entries.forEach {
-            assertTrue(it.title.isNotBlank() && it.body.isNotBlank())
+            assertTrue(stringEn(it.title).isNotBlank() && stringEn(it.body).isNotBlank())
         }
     }
 }

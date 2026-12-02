@@ -1,5 +1,6 @@
 package com.alvarotc.brake
 
+import com.alvarotc.brake.i18n.asString
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -71,9 +72,9 @@ object QuickSurfaces {
         scope.launch {
             try {
                 val outcome = if (action == QuickAction.LOCK) app.controller.lockFromApp() else app.controller.unlockFromApp()
-                QuickLock.message(outcome)?.let { toast(app, it) }
+                QuickLock.message(outcome)?.let { toast(app, it.asString(app)) }
             } catch (e: Exception) {
-                toast(app, QuickLock.failure(e))
+                toast(app, QuickLock.failure(e).asString(app))
             } finally {
                 running.set(false)
                 runCatching { refresh(app, app.controller.snapshot()) }

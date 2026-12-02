@@ -1,5 +1,6 @@
 package com.alvarotc.brake.core
 
+import com.alvarotc.brake.R
 import java.time.ZoneId
 
 /** Do Not Disturb as Brake sees it: off, the priority-only filter it sets, or anything stricter the user chose. */
@@ -26,17 +27,17 @@ object DndPolicy {
 }
 
 /** What the ongoing "locked" notification says. */
-data class LockNotice(val title: String, val text: String, val sinceMillis: Long?) {
+data class LockNotice(val title: String, val text: UiText, val sinceMillis: Long?) {
     companion object {
         /** Null when nothing is locked. */
         fun of(s: Snapshot, nowMillis: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): LockNotice? {
             if (!s.state.isLocked) return null
             val end = s.lockEndsAtMillis?.takeIf { s.state == LockState.LOCKED_APP }
             val how = when {
-                s.isPaused(nowMillis) -> "Paused until ${StatsFormat.clock(s.pauseUntilMillis!!, zone)}"
-                s.state == LockState.LOCKED_NFC -> "Locked with the card"
-                end != null -> "Locked until ${StatsFormat.until(end, nowMillis, zone)}"
-                else -> "Locked from the app"
+                s.isPaused(nowMillis) -> uiText(R.string.notice_paused_until, StatsFormat.untilClock(s.pauseUntilMillis!!, zone))
+                s.state == LockState.LOCKED_NFC -> uiText(R.string.notice_locked_key)
+                end != null -> uiText(R.string.notice_locked_until, StatsFormat.until(end, nowMillis, zone))
+                else -> uiText(R.string.notice_locked_app)
             }
             return LockNotice(s.activeProfile.name, how, s.lockedAtMillis)
         }

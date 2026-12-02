@@ -13,9 +13,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,61 +24,62 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.MainViewModel
+import com.alvarotc.brake.Pending
+import com.alvarotc.brake.R
+import com.alvarotc.brake.UiState
 import com.alvarotc.brake.core.AppPage
 import com.alvarotc.brake.core.Messages
+import com.alvarotc.brake.core.PageNav
+import com.alvarotc.brake.core.ProfileRules
+import com.alvarotc.brake.core.SubPage
 import com.alvarotc.brake.help.Concept
 import com.alvarotc.brake.help.ExplainerSheetContent
 import com.alvarotc.brake.help.LocalExplainer
-import com.alvarotc.brake.core.PageNav
-import com.alvarotc.brake.core.SubPage
-import com.alvarotc.brake.core.ProfileRules
-import com.alvarotc.brake.ui.components.BrakeToastHost
-import com.alvarotc.brake.ui.components.ToastHostState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import com.alvarotc.brake.MainViewModel
-import com.alvarotc.brake.Pending
-import com.alvarotc.brake.UiState
 import com.alvarotc.brake.ui.components.BottomNav
-import com.alvarotc.brake.ui.components.FloodBackground
-import com.alvarotc.brake.ui.components.FloodTone
 import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.BrakeSheetHost
+import com.alvarotc.brake.ui.components.BrakeToastHost
+import com.alvarotc.brake.ui.components.FloodBackground
+import com.alvarotc.brake.ui.components.FloodTone
 import com.alvarotc.brake.ui.components.PageHost
 import com.alvarotc.brake.ui.components.Tab
+import com.alvarotc.brake.ui.components.ToastHostState
 import com.alvarotc.brake.ui.components.floodIconsLight
 import com.alvarotc.brake.ui.components.lockVisual
 import com.alvarotc.brake.ui.components.rememberFloodProgress
+import com.alvarotc.brake.ui.screens.AboutScreen
 import com.alvarotc.brake.ui.screens.ActivityScreen
 import com.alvarotc.brake.ui.screens.AlwaysBlockedScreen
 import com.alvarotc.brake.ui.screens.AppPickerScreen
+import com.alvarotc.brake.ui.screens.CodeEntrySheetContent
+import com.alvarotc.brake.ui.screens.ConnectScreen
 import com.alvarotc.brake.ui.screens.CustomDurationSheetContent
 import com.alvarotc.brake.ui.screens.DeleteProfileSheetContent
 import com.alvarotc.brake.ui.screens.EarlyUnlockSheetContent
-import com.alvarotc.brake.ui.screens.ScheduleSheetContent
-import com.alvarotc.brake.ui.screens.StrictSheetContent
-import com.alvarotc.brake.ui.screens.ProfileNameSheetContent
-import com.alvarotc.brake.ui.screens.ProfilesScreen
-import com.alvarotc.brake.ui.theme.FloodBrakeColors
-import com.alvarotc.brake.ui.theme.LocalBrakeColors
-import com.alvarotc.brake.ui.theme.lerpColors
-import androidx.compose.runtime.CompositionLocalProvider
-import com.alvarotc.brake.ui.screens.CodeEntrySheetContent
-import com.alvarotc.brake.ui.screens.ConnectScreen
 import com.alvarotc.brake.ui.screens.EmergencyCodesSheetContent
-import com.alvarotc.brake.ui.screens.AboutScreen
 import com.alvarotc.brake.ui.screens.HelpScreen
 import com.alvarotc.brake.ui.screens.HomeScreen
 import com.alvarotc.brake.ui.screens.LicensesScreen
 import com.alvarotc.brake.ui.screens.PairCardSheetContent
+import com.alvarotc.brake.ui.screens.ProfileNameSheetContent
+import com.alvarotc.brake.ui.screens.ProfilesScreen
+import com.alvarotc.brake.ui.screens.ScheduleSheetContent
 import com.alvarotc.brake.ui.screens.SettingsScreen
 import com.alvarotc.brake.ui.screens.SetupScreen
+import com.alvarotc.brake.ui.screens.StrictSheetContent
 import com.alvarotc.brake.ui.screens.TutorialScreen
 import com.alvarotc.brake.ui.theme.Brake
+import com.alvarotc.brake.ui.theme.FloodBrakeColors
+import com.alvarotc.brake.ui.theme.LocalBrakeColors
 import com.alvarotc.brake.ui.theme.ThemeMode
+import com.alvarotc.brake.ui.theme.lerpColors
 
 private sealed interface SheetItem {
     data class Codes(val codes: List<String>) : SheetItem
@@ -312,7 +314,7 @@ private fun ReadyScreen(
                 }
             }
             is SheetItem.DeleteProfile -> DeleteProfileSheetContent(
-                state.snapshot.profile(item.profileId)?.name ?: "this profile",
+                state.snapshot.profile(item.profileId)?.name ?: stringResource(R.string.main_this_profile),
                 onConfirm = { vm.deleteProfile(item.profileId); deleteFor = null; editingProfile = null },
                 onCancel = { deleteFor = null },
             )
@@ -337,7 +339,7 @@ private fun ReadyScreen(
             is SheetItem.Schedule -> {
                 val profile = state.snapshot.profile(item.profileId)
                 ScheduleSheetContent(
-                    profile?.name ?: "This profile", profile?.schedule,
+                    profile?.name ?: stringResource(R.string.main_this_profile_cap), profile?.schedule,
                     onSave = { vm.setProfileSchedule(item.profileId, it); scheduleFor = null },
                     onRemove = { vm.setProfileSchedule(item.profileId, null); scheduleFor = null },
                 )

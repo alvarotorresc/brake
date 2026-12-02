@@ -1,39 +1,39 @@
 package com.alvarotc.brake.core
 
+import androidx.annotation.StringRes
+import com.alvarotc.brake.R
+
 /** The six first-run ideas, in order. One idea per step. */
-enum class TutorialStep(val illustration: Illustration, val title: String, val body: String) {
+enum class TutorialStep(val illustration: Illustration, @StringRes val title: Int, @StringRes val body: Int) {
     WHAT_IT_DOES(
         Illustration.TUT_WHAT_IT_DOES,
-        "Pause the apps that pull you in.",
-        "Pick the apps, sections and websites that cost you time. When you lock, they stop opening until you unlock.",
+        R.string.tut_what_title,
+        R.string.tut_what_body,
     ),
     KEY(
         Illustration.TUT_KEY,
-        "Any NFC tag is a key.",
-        "A key can be a card, a sticker or a keychain. Keep it somewhere you have to get up for. " +
-            "Tap it on the back of the phone to lock, and tap it again to unlock.",
+        R.string.tut_key_title,
+        R.string.tut_key_body,
     ),
     TWO_WAYS(
         Illustration.TUT_TWO_WAYS,
-        "Two ways to lock.",
-        "A lock started with the key can only be ended with the key. A lock started from the app can also be ended from the app.",
+        R.string.tut_two_title,
+        R.string.tut_two_body,
     ),
     WHAT_BLOCKS(
         Illustration.TUT_WHAT_BLOCKS,
-        "Apps, sections, websites.",
-        "Block a whole app, or only one part of it, like Reels or Shorts. " +
-            "Add websites too, and group it all into profiles such as Work or Night.",
+        R.string.tut_blocks_title,
+        R.string.tut_blocks_body,
     ),
     CODES(
         Illustration.TUT_CODES,
-        "A way out if you lose your key.",
-        "When you pair a key, the app gives you 3 emergency codes. Each one works once and unlocks the phone. " +
-            "Keep them somewhere that is not this phone.",
+        R.string.tut_codes_title,
+        R.string.tut_codes_body,
     ),
     CONNECTION(
         Illustration.TUT_CONNECTION,
-        "One last step.",
-        "To pause other apps, Android asks for a one-time permission. The next screen walks you through it. You need to be on Wi-Fi.",
+        R.string.tut_connection_title,
+        R.string.tut_connection_body,
     ),
 }
 
@@ -54,12 +54,13 @@ object TutorialNav {
     fun back(index: Int): Int? = if (isFirst(index)) null else clamp(index) - 1
 
     /** Label of the main button. The last step hands off to Setup, unless the connection is already working. */
-    fun primaryLabel(index: Int, connectionReady: Boolean): String = when {
-        !isLast(index) -> "Next"
-        connectionReady -> "Done"
-        else -> "Set up connection"
+    @StringRes
+    fun primaryLabel(index: Int, connectionReady: Boolean): Int = when {
+        !isLast(index) -> R.string.tut_next
+        connectionReady -> R.string.tut_done
+        else -> R.string.tut_setup
     }
 
     /** "Step 2 of 6", for the dots. */
-    fun progressLabel(index: Int): String = "Step ${clamp(index) + 1} of ${steps.size}"
+    fun progressLabel(index: Int): UiText = uiText(R.string.tut_progress, clamp(index) + 1, steps.size)
 }

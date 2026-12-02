@@ -1,5 +1,6 @@
 package com.alvarotc.brake.core
 
+import com.alvarotc.brake.i18n.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -89,10 +90,10 @@ class AdbConnectorTest {
     }
 
     @Test fun messagesKnowTheDirection() {
-        assertEquals("Connect to Wi-Fi to unlock.", AdbOutcome.NoWifi.describe(unlocking = true))
-        assertEquals("Connect to Wi-Fi to lock.", AdbOutcome.NoWifi.describe(unlocking = false))
-        assertTrue(AdbOutcome.DiscoveryTimeout.describe(true).contains("didn't answer"))
-        assertEquals("Connect to Wi-Fi to unlock.", AdbUnavailableException(AdbOutcome.NoWifi, true).message)
+        assertEquals("Connect to Wi-Fi to unlock.", AdbOutcome.NoWifi.describe(unlocking = true).en())
+        assertEquals("Connect to Wi-Fi to lock.", AdbOutcome.NoWifi.describe(unlocking = false).en())
+        assertTrue(AdbOutcome.DiscoveryTimeout.describe(true).en().contains("didn't answer"))
+        assertEquals("Connect to Wi-Fi to unlock.", AdbUnavailableException(AdbOutcome.NoWifi, true).text.en())
     }
 }
 

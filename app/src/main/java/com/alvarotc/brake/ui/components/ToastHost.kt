@@ -10,17 +10,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
@@ -48,20 +50,21 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.withFrameMillis
+import com.alvarotc.brake.R
 import com.alvarotc.brake.core.MessageAction
 import com.alvarotc.brake.core.QueuedToast
 import com.alvarotc.brake.core.ToastQueue
 import com.alvarotc.brake.core.UiMessage
 import com.alvarotc.brake.core.swipeDismisses
 import com.alvarotc.brake.core.toastDurationMillis
+import com.alvarotc.brake.i18n.asString
+import com.alvarotc.brake.ui.theme.AccentLight
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
-import com.alvarotc.brake.ui.theme.AccentLight
 import com.alvarotc.brake.ui.theme.Marigold
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /** Holds the [ToastQueue] for the host. Messages arrive from the view model; the host shows them one by one. */
 @Stable
@@ -151,6 +154,7 @@ private fun BrakeToast(toast: QueuedToast, onDismiss: () -> Unit, onAction: (Mes
     val dy = remember(toast.id) { Animatable(0f) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val dismissLabel = stringResource(R.string.a11y_dismiss)
 
     // Timer. Frames drive it so it holds still while a finger is down and never runs while the app is away.
     LaunchedEffect(toast.id) {
@@ -224,14 +228,14 @@ private fun BrakeToast(toast: QueuedToast, onDismiss: () -> Unit, onAction: (Mes
                     },
                 )
             }
-            .semantics { customActions = listOf(CustomAccessibilityAction("Dismiss") { dismiss(); true }) },
+            .semantics { customActions = listOf(CustomAccessibilityAction(dismissLabel) { dismiss(); true }) },
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = if (message.action == null) 16.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                message.text,
+                message.text.asString(),
                 Modifier.weight(1f).padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 color = fg, style = BrakeType.bodySmall,
             )
@@ -243,7 +247,7 @@ private fun BrakeToast(toast: QueuedToast, onDismiss: () -> Unit, onAction: (Mes
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(action.label, color = actionColor, style = BrakeType.chip)
+                    Text(stringResource(action.label), color = actionColor, style = BrakeType.chip)
                 }
             }
         }

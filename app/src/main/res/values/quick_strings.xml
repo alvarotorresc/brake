@@ -1,8 +1,0 @@
-<resources>
-    <string name="quick_tile_working">Working</string>
-    <string name="quick_widget_description">Lock state, time since the lock, and a button to lock or unlock.</string>
-    <!-- Widget picker preview; the live widget text comes from core/QuickLock. -->
-    <string name="quick_preview_title">Unlocked</string>
-    <string name="quick_preview_profile">Default</string>
-    <string name="quick_preview_button">Lock now</string>
-</resources>

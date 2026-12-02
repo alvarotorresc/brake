@@ -18,7 +18,10 @@ import com.alvarotc.brake.R
 import com.alvarotc.brake.BrakeApp
 import com.alvarotc.brake.core.AdbOutcome
 import com.alvarotc.brake.core.PairingCode
+import com.alvarotc.brake.core.UiText
 import com.alvarotc.brake.core.describe
+import com.alvarotc.brake.core.uiText
+import com.alvarotc.brake.i18n.asString
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.Executors
@@ -29,11 +32,11 @@ sealed interface PairingState {
     data object Searching : PairingState
 
     /** The pairing dialog is open and its port is known; the code goes in the notification (or the app). */
-    data class WaitingForCode(val port: Int, val error: String? = null) : PairingState
+    data class WaitingForCode(val port: Int, val error: UiText? = null) : PairingState
     data object Pairing : PairingState
     data object Verifying : PairingState
     data object Success : PairingState
-    data class Failed(val message: String) : PairingState
+    data class Failed(val message: UiText) : PairingState
 }
 
 /** What the UI watches. */
@@ -65,7 +68,7 @@ class PairingService : Service() {
                 val current = PairingSession.state.value
                 if (current !is PairingState.WaitingForCode) {
                     promote(PairingState.Searching)
-                    finish(PairingState.Failed("The pairing session ended. Start pairing again."))
+                    finish(PairingState.Failed(uiText(R.string.pair_session_ended)))
                     return START_NOT_STICKY
                 }
                 promote(current)
@@ -90,12 +93,12 @@ class PairingService : Service() {
         val port = adb.findPairingPort(SEARCH_MS)
         when {
             cancelled.get() -> Unit
-            port == null -> finish(PairingState.Failed("The pairing dialog did not show up. Open \"Pair device with pairing code\" and try again."))
+            port == null -> finish(PairingState.Failed(uiText(R.string.pair_dialog_missing)))
             else -> waiting(port, null)
         }
     }
 
-    private fun waiting(port: Int, error: String?) {
+    private fun waiting(port: Int, error: UiText?) {
         val s = PairingState.WaitingForCode(port, error)
         PairingSession.set(s)
         promote(s)
@@ -105,7 +108,7 @@ class PairingService : Service() {
         val state = PairingSession.state.value
         val port = (state as? PairingState.WaitingForCode)?.port ?: return
         val code = PairingCode.parse(raw)
-        if (code == null) { waiting(port, "The code has 6 digits."); return }
+        if (code == null) { waiting(port, uiText(R.string.pair_code_six)); return }
         PairingSession.set(PairingState.Pairing)
         promote(PairingState.Pairing)
         worker.execute { pair(port, code) }
@@ -116,14 +119,14 @@ class PairingService : Service() {
             .onFailure { Log.w(TAG, "Pairing failed", it) } // The exception never carries the code.
             .getOrDefault(false)
         if (!paired) {
-            waiting(port, "Wrong code, or the pairing dialog closed. Try again.")
+            waiting(port, uiText(R.string.pair_wrong_code))
             return
         }
         PairingSession.set(PairingState.Verifying)
         promote(PairingState.Verifying)
         val outcome = adb.ensureConnected()
         if (outcome != AdbOutcome.Connected) {
-            finish(PairingState.Failed("Paired, but could not connect: ${outcome.describe(true)}"))
+            finish(PairingState.Failed(uiText(R.string.pair_connect_failed, outcome.describe(true))))
             return
         }
         val id = runCatching { adb.exec("id") }.getOrDefault("")
@@ -131,7 +134,7 @@ class PairingService : Service() {
             adb.markPaired(true)
             finish(PairingState.Success)
         } else {
-            finish(PairingState.Failed("Connected, but the shell check failed."))
+            finish(PairingState.Failed(uiText(R.string.pair_shell_failed)))
         }
     }
 
@@ -144,18 +147,18 @@ class PairingService : Service() {
 
     private fun notifyResult(state: PairingState) {
         val text = when (state) {
-            PairingState.Success -> "Brake is connected."
+            PairingState.Success -> uiText(R.string.pair_notif_success)
             is PairingState.Failed -> state.message
             else -> return
         }
         val nm = getSystemService(NotificationManager::class.java)
-        nm.notify(RESULT_ID, base().setContentTitle("Brake").setContentText(text).setAutoCancel(true).build())
+        nm.notify(RESULT_ID, base().setContentTitle(getString(R.string.app_name)).setContentText(text.asString(this)).setAutoCancel(true).build())
     }
 
     private fun channel() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Pairing", NotificationManager.IMPORTANCE_HIGH).apply { setShowBadge(false) },
+            NotificationChannel(CHANNEL, getString(R.string.pair_channel), NotificationManager.IMPORTANCE_HIGH).apply { setShowBadge(false) },
         )
     }
 
@@ -174,18 +177,19 @@ class PairingService : Service() {
         val b = base().setOngoing(true)
         when (state) {
             PairingState.Idle, PairingState.Searching ->
-                b.setContentTitle("Looking for the pairing dialog").setContentText("Open Wireless debugging, then Pair device with pairing code.")
+                b.setContentTitle(getString(R.string.pair_notif_searching_title)).setContentText(getString(R.string.pair_notif_searching_text))
             is PairingState.WaitingForCode -> {
-                b.setContentTitle("Enter the pairing code").setContentText(state.error ?: "Type the 6-digit code from the pairing dialog.")
-                val remote = RemoteInput.Builder(KEY_CODE).setLabel("Pairing code").build()
+                b.setContentTitle(getString(R.string.pair_notif_code_title))
+                    .setContentText(state.error?.asString(this) ?: getString(R.string.pair_notif_code_text))
+                val remote = RemoteInput.Builder(KEY_CODE).setLabel(getString(R.string.pair_notif_code_label)).build()
                 val reply = PendingIntent.getForegroundService(
                     this, 1, Intent(this, PairingService::class.java).setAction(ACTION_CODE),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                 )
-                b.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_notification), "Enter code", reply).addRemoteInput(remote).build())
+                b.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_notification), getString(R.string.pair_notif_enter_code), reply).addRemoteInput(remote).build())
             }
-            PairingState.Pairing -> b.setContentTitle("Pairing").setContentText("One moment.")
-            PairingState.Verifying -> b.setContentTitle("Checking the connection").setContentText("One moment.")
+            PairingState.Pairing -> b.setContentTitle(getString(R.string.pair_notif_pairing)).setContentText(getString(R.string.pair_notif_one_moment))
+            PairingState.Verifying -> b.setContentTitle(getString(R.string.pair_notif_verifying)).setContentText(getString(R.string.pair_notif_one_moment))
             else -> Unit
         }
         val n = b.build()

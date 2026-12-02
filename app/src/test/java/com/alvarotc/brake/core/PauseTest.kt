@@ -1,5 +1,6 @@
 package com.alvarotc.brake.core
 
+import com.alvarotc.brake.i18n.en
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -282,7 +283,7 @@ class PauseTest {
 
     @Test fun noticeSaysPausedAndUntilWhen() {
         run { c.lockFromApp(); c.startPause() }
-        assertEquals("Paused until 12:05", LockNotice.of(snap(), now, utc)!!.text)
-        assertEquals("Locked from the app", LockNotice.of(snap(), now + 6 * minute, utc)!!.text)
+        assertEquals("Paused until 12:05", LockNotice.of(snap(), now, utc)!!.text.en())
+        assertEquals("Locked from the app", LockNotice.of(snap(), now + 6 * minute, utc)!!.text.en())
     }
 }

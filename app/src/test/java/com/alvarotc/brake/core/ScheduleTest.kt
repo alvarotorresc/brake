@@ -1,15 +1,20 @@
 package com.alvarotc.brake.core
 
+import com.alvarotc.brake.i18n.en
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class ScheduleTest {
+    @Before fun english() = Locale.setDefault(Locale.ENGLISH)
+
     private val zone = ZoneId.of("Europe/Madrid")
 
     private fun ms(y: Int, mo: Int, d: Int, h: Int, mi: Int) =
@@ -84,9 +89,9 @@ class ScheduleTest {
     }
 
     @Test fun summaries() {
-        assertEquals("Weekdays, 22:00–07:00", ScheduleFormat.summary(night))
-        assertEquals("Every day", ScheduleFormat.days(DayOfWeek.entries.toSet()))
-        assertEquals("Weekends", ScheduleFormat.days(setOf(DayOfWeek.SUNDAY, DayOfWeek.SATURDAY)))
-        assertEquals("Mon, Wed", ScheduleFormat.days(setOf(DayOfWeek.WEDNESDAY, DayOfWeek.MONDAY)))
+        assertEquals("Weekdays, 22:00–07:00", ScheduleFormat.summary(night).en())
+        assertEquals("Every day", ScheduleFormat.days(DayOfWeek.entries.toSet()).en())
+        assertEquals("Weekends", ScheduleFormat.days(setOf(DayOfWeek.SUNDAY, DayOfWeek.SATURDAY)).en())
+        assertEquals("Mon, Wed", ScheduleFormat.days(setOf(DayOfWeek.WEDNESDAY, DayOfWeek.MONDAY)).en())
     }
 }
