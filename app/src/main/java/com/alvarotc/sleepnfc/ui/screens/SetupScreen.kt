@@ -29,7 +29,7 @@ const val PROVISION_COMMAND = "adb shell dpm set-device-owner com.alvarotc.sleep
 
 /** Shown while no enforcer is ready: the connection is not made yet. */
 @Composable
-fun SetupScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier) {
+fun SetupScreen(state: UiState, vm: MainViewModel, onConnect: () -> Unit, modifier: Modifier = Modifier) {
     val c = Sleep.colors
     Column(modifier.fillMaxSize()) {
         AppBar("SleepNFC")
@@ -39,29 +39,27 @@ fun SetupScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier
         ) {
             StatusPill(PillKind.Off, "Not connected")
             if (state.snapshot.state.isLocked) {
-                ErrorBlock("Locked, but Shizuku is not available.") {
-                    Text("Apps stay paused. Start Shizuku to unlock.", color = c.text, style = SleepType.bodySmall)
+                ErrorBlock("Locked, but not connected.") {
+                    Text("Apps stay paused. Connect SleepNFC to unlock.", color = c.text, style = SleepType.bodySmall)
                 }
             }
-            Text("SleepNFC needs an enforcer", color = c.text, style = SleepType.title)
+            Text("SleepNFC needs a connection", color = c.text, style = SleepType.title)
             Text(
-                when (state.mode) {
-                    Mode.SHIZUKU_NOT_INSTALLED -> "Shizuku is not installed."
-                    Mode.SHIZUKU_NOT_RUNNING -> "Shizuku is installed but not running. Start it again (it stops on reboot)."
-                    else -> "Shizuku is running but SleepNFC has no permission yet."
-                },
-                color = c.text, style = SleepType.row,
+                "Option A, own connection (recommended): pair SleepNFC once with Wireless debugging. No other app needed.",
+                color = c.muted, style = SleepType.body,
             )
+            SleepButton("Connect SleepNFC", onConnect, block = true)
             Text(
-                "Option A, Shizuku: install Shizuku from the Play Store, start it with Wireless debugging (Developer options), then grant permission.",
+                "Option B, Shizuku: install Shizuku from the Play Store, start it with Wireless debugging (Developer options), then grant permission.",
                 color = c.muted, style = SleepType.body,
             )
             SleepButton(
                 "Grant Shizuku permission", vm::requestShizukuPermission,
+                kind = com.alvarotc.sleepnfc.ui.components.ButtonKind.Secondary,
                 enabled = state.mode == Mode.SHIZUKU_NEEDS_PERMISSION, block = true,
             )
             Text(
-                "Option B, Device Owner (stronger): remove all accounts, private space, work profile and extra users, then run:",
+                "Option C, Device Owner (stronger): remove all accounts, private space, work profile and extra users, then run:",
                 color = c.muted, style = SleepType.body,
             )
             SelectionContainer {

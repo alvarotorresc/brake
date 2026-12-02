@@ -1,5 +1,6 @@
 package com.alvarotc.sleepnfc.core
 
+import java.time.ZoneId
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -13,6 +14,7 @@ class LockController(
     private val protectedPackages: Set<String> = emptySet(),
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { java.util.UUID.randomUUID().toString() },
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     private val mutex = Mutex()
 
@@ -45,32 +47,119 @@ class LockController(
         Outcome.Success(Unit)
     }
 
-    /** Card tap: locks (via NFC) when unlocked, unlocks when locked. */
+    /**
+     * Card tap: locks (via NFC) when unlocked, unlocks when locked. A lock with a chosen duration that is still
+     * running is not ended here: the answer is [Outcome.NeedsConfirmation] and [confirmEarlyUnlock] finishes it.
+     */
     suspend fun tapCard(cardSecret: ByteArray): Outcome<LockState> = mutex.withLock {
         val s = store.load()
         if (!cardMatches(s, cardSecret)) return Outcome.Denied(cardFailure(s))
-        if (s.state.isLocked) unlockLocked(s) else lockLocked(s, LockState.LOCKED_NFC)
+        if (!s.state.isLocked) return lockLocked(s, LockState.LOCKED_NFC)
+        val end = s.lockEndsAtMillis
+        val left = if (end != null && s.lockOrigin == LockOrigin.DURATION) end - clock() else 0L
+        if (left > 0) return Outcome.NeedsConfirmation(left, end!! - (s.lockedAtMillis ?: (end - left)))
+        unlockLocked(s)
+    }
+
+    /** Second step of an early unlock: the card is checked again, so nothing but the card's secret is ever needed. */
+    suspend fun confirmEarlyUnlock(cardSecret: ByteArray): Outcome<LockState> = mutex.withLock {
+        val s = store.load()
+        if (!cardMatches(s, cardSecret)) return Outcome.Denied(cardFailure(s))
+        if (!s.state.isLocked) return Outcome.Denied(Reason.NOT_LOCKED)
+        unlockLocked(s)
     }
 
     /**
-     * Lock from the app button, for [profileId] (the default profile when null).
+     * Lock from the app button, for [profileId] (the default profile when null), optionally for [durationMillis]
+     * (D39): the lock then ends by itself and the app button cannot end it early.
      * Never downgrades LOCKED_NFC (stricter wins) and never restarts a lock that is already on.
      */
-    suspend fun lockFromApp(profileId: String? = null): Outcome<LockState> = mutex.withLock {
+    suspend fun lockFromApp(profileId: String? = null, durationMillis: Long? = null): Outcome<LockState> = mutex.withLock {
         val s = store.load()
+        if (durationMillis != null && durationMillis !in MIN_DURATION..MAX_DURATION) return Outcome.Denied(Reason.INVALID_DURATION)
         if (s.state == LockState.LOCKED_NFC) return Outcome.Success(LockState.LOCKED_NFC)
         if (s.state == LockState.LOCKED_APP) return Outcome.Success(LockState.LOCKED_APP)
-        lockLocked(s, LockState.LOCKED_APP, profileId)
+        lockLocked(
+            s, LockState.LOCKED_APP, profileId,
+            endsAt = durationMillis?.let { clock() + it },
+            origin = if (durationMillis != null) LockOrigin.DURATION else LockOrigin.MANUAL,
+        )
     }
 
-    /** Unlock from the app button: only possible for LOCKED_APP. */
+    /** Unlock from the app button: only possible for LOCKED_APP, and not while a timed or scheduled lock is running. */
     suspend fun unlockFromApp(): Outcome<LockState> = mutex.withLock {
         val s = store.load()
         when (s.state) {
             LockState.UNLOCKED -> Outcome.Denied(Reason.NOT_LOCKED)
             LockState.LOCKED_NFC -> Outcome.Denied(Reason.NEEDS_CARD_OR_CODE)
-            LockState.LOCKED_APP -> unlockLocked(s)
+            LockState.LOCKED_APP -> {
+                val left = s.lockEndsAtMillis?.let { it - clock() } ?: 0L
+                if (left > 0) Outcome.Denied(Reason.TIMED_LOCK, left) else unlockLocked(s)
+            }
         }
+    }
+
+    /**
+     * Strict mode (D40): for [durationMillis] emergency codes do not unlock; the card still works.
+     * It can be extended, never shortened or turned off early.
+     */
+    suspend fun setStrict(durationMillis: Long): Outcome<Unit> = mutex.withLock {
+        val s = store.load()
+        if (durationMillis !in MIN_DURATION..MAX_STRICT) return Outcome.Denied(Reason.INVALID_DURATION)
+        val now = clock()
+        val until = now + durationMillis
+        val current = s.strictUntilMillis
+        if (current != null && current > now && until <= current) return Outcome.Denied(Reason.STRICT_ACTIVE, current - now)
+        store.save(s.copy(strictUntilMillis = until))
+        Outcome.Success(Unit)
+    }
+
+    /**
+     * Processes what time did since the last call (alarm, boot, app start): ends a lock whose time is up, then
+     * starts the schedule whose window began after the last call and has not ended. Never overrides a lock that is on.
+     * A timed unlock that changed nothing answers [Reason.UNLOCK_FAILED] and keeps the lock, so the caller retries.
+     */
+    suspend fun tick(): Outcome<LockState> = mutex.withLock {
+        val now = clock()
+        var s = store.load()
+        var result: Outcome<LockState> = Outcome.Success(s.state)
+        val end = s.lockEndsAtMillis
+        if (s.state.isLocked && end != null && end <= now) {
+            result = unlockLocked(s)
+            s = store.load()
+        }
+        if (!s.state.isLocked) {
+            dueSchedule(s, from = minOf(s.lastTickMillis ?: now, now), now)?.let { (profile, end) ->
+                lockLocked(s, LockState.LOCKED_APP, profile.id, endsAt = end, origin = LockOrigin.SCHEDULE)
+                s = store.load()
+                result = Outcome.Success(s.state, s.failedPackages)
+            }
+        }
+        store.save(s.copy(lastTickMillis = now))
+        result
+    }
+
+    /** The profile (and end time) of the latest schedule window that began in (from, now] and is still open. */
+    private fun dueSchedule(s: Snapshot, from: Long, now: Long): Pair<Profile, Long>? {
+        val z = zone()
+        var best: Triple<Profile, Long, Long>? = null
+        for (p in s.profiles) {
+            val schedule = p.schedule ?: continue
+            var after = from
+            repeat(8) {
+                val start = ScheduleRules.nextStart(schedule, after, z) ?: return@repeat
+                if (start > now) return@repeat
+                val end = ScheduleRules.endOf(schedule, start, z)
+                if (end > now && (best == null || start > best!!.third)) best = Triple(p, end, start)
+                after = start
+            }
+        }
+        return best?.let { it.first to it.second }
+    }
+
+    /** Sets or clears (null) the profile's weekly lock window. Not while locked, like every profile edit. */
+    suspend fun setProfileSchedule(id: String, schedule: Schedule?): Outcome<Unit> = mutex.withLock {
+        edit(store.load()) { ProfileRules.setSchedule(it, id, schedule) }
     }
 
     /**
@@ -79,6 +168,9 @@ class LockController(
      */
     suspend fun unlockWithCode(code: String): Outcome<LockState> = mutex.withLock {
         val s = store.load()
+        val strictLeft = s.strictUntilMillis?.let { it - clock() } ?: 0L
+        // Checked before the code itself, so a denied code is never consumed or even looked at.
+        if (s.state.isLocked && strictLeft > 0) return Outcome.Denied(Reason.STRICT_MODE, strictLeft)
         val input = EmergencyCodes.normalize(code)
         // No early exit: compare against every stored code.
         var matchIndex = -1
@@ -86,7 +178,10 @@ class LockController(
         if (matchIndex < 0) return Outcome.Denied(Reason.WRONG_CODE)
         val remaining = s.codes.filterIndexed { i, _ -> i != matchIndex }
         if (s.state.isLocked) {
-            val failed = enforcer.setLocked(false, toRestore(s))
+            val restore = toRestore(s)
+            val failed = enforcer.setLocked(false, restore)
+            // Nothing unlocked: keep the code, it is the only way out of an NFC lock without the card.
+            if (changedNothing(restore, failed)) return stayLocked(s, failed)
             store.save(unlockedCopy(s, failed).copy(codes = remaining, repairAllowed = true))
             Outcome.Success(LockState.UNLOCKED, failed)
         } else {
@@ -116,6 +211,7 @@ class LockController(
         val id = newId()
         when (val r = ProfileRules.create(s, id, name)) {
             is Outcome.Denied -> r
+            is Outcome.NeedsConfirmation -> r
             is Outcome.Success -> { store.save(r.value); Outcome.Success(id) }
         }
     }
@@ -139,6 +235,7 @@ class LockController(
     private suspend fun edit(s: Snapshot, rule: (Snapshot) -> Outcome<Snapshot>): Outcome<Unit> =
         when (val r = rule(s)) {
             is Outcome.Denied -> r
+            is Outcome.NeedsConfirmation -> r
             is Outcome.Success -> { store.save(r.value); Outcome.Success(Unit) }
         }
 
@@ -171,7 +268,10 @@ class LockController(
     }
 
     /** The card always locks the default profile; the app locks the chosen one. */
-    private suspend fun lockLocked(s: Snapshot, target: LockState, profileId: String? = null): Outcome<LockState> {
+    private suspend fun lockLocked(
+        s: Snapshot, target: LockState, profileId: String? = null,
+        endsAt: Long? = null, origin: LockOrigin = LockOrigin.MANUAL,
+    ): Outcome<LockState> {
         if (target == LockState.LOCKED_NFC && s.card == null) return Outcome.Denied(Reason.NO_CARD)
         val profile = when {
             target == LockState.LOCKED_NFC || profileId == null -> s.defaultProfile
@@ -184,6 +284,8 @@ class LockController(
                 state = target,
                 lockedProfileId = profile.id,
                 lockedAtMillis = clock(),
+                lockEndsAtMillis = endsAt,
+                lockOrigin = origin,
                 // Leftovers from a failed unsuspend ride along so the next unlock retries them.
                 suspended = s.suspended + profile.apps,
                 repairAllowed = false,
@@ -194,21 +296,42 @@ class LockController(
     }
 
     private suspend fun unlockLocked(s: Snapshot): Outcome<LockState> {
-        val failed = enforcer.setLocked(false, toRestore(s))
+        val restore = toRestore(s)
+        val failed = enforcer.setLocked(false, restore)
+        if (changedNothing(restore, failed)) return stayLocked(s, failed)
         store.save(unlockedCopy(s, failed))
         return Outcome.Success(LockState.UNLOCKED, failed)
+    }
+
+    /** True when an unlock call left every locked app suspended. A partial unlock still unlocks. */
+    private fun changedNothing(restore: Set<String>, failed: List<String>): Boolean =
+        restore.isNotEmpty() && failed.containsAll(restore)
+
+    private suspend fun stayLocked(s: Snapshot, failed: List<String>): Outcome<LockState> {
+        store.save(s.copy(failedPackages = failed))
+        return Outcome.Denied(Reason.UNLOCK_FAILED)
     }
 
     /** What unlock must restore: the persisted set, or (a lock saved before it existed) the locked profile's apps. */
     private fun toRestore(s: Snapshot): Set<String> = s.suspended.ifEmpty { s.blocked }
 
+    /** The unlocked state, with the lock that just ended appended to the history (skipped for a legacy lock). */
     private fun unlockedCopy(s: Snapshot, failed: List<String>): Snapshot = s.copy(
+        sessions = withSession(s),
         state = LockState.UNLOCKED,
         lockedProfileId = null,
         lockedAtMillis = null,
+        lockEndsAtMillis = null,
+        lockOrigin = LockOrigin.MANUAL,
         suspended = failed.toSet(),
         failedPackages = failed,
     )
+
+    private fun withSession(s: Snapshot): List<LockSession> {
+        val start = s.lockedAtMillis ?: return s.sessions
+        val via = if (s.state == LockState.LOCKED_NFC) LockVia.CARD else LockVia.APP
+        return s.sessions + LockSession(start, clock(), via, s.activeProfile.name)
+    }
 
     private fun cardMatches(s: Snapshot, secret: ByteArray): Boolean =
         s.card?.let { SecretHasher.verify(secret, it) } ?: false
@@ -217,5 +340,8 @@ class LockController(
 
     companion object {
         const val MIN_SECRET_SIZE = 16
+        const val MIN_DURATION = 60_000L
+        const val MAX_DURATION = 24 * 3_600_000L
+        const val MAX_STRICT = 30 * 24 * 3_600_000L
     }
 }

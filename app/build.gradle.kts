@@ -21,13 +21,26 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
+    buildTypes {
+        release {
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
     kotlinOptions {
         jvmTarget = "21"
+    }
+
+    packaging {
+        resources {
+            excludes += setOf("META-INF/versions/**", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
+        }
     }
 
     buildFeatures {
         compose = true
         aidl = true
+        buildConfig = true
     }
 }
 
@@ -44,6 +57,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    implementation(libs.libadb)
+    implementation(libs.sun.security.android)
+    implementation(libs.conscrypt.android)
 
     debugImplementation(libs.androidx.ui.tooling)
 

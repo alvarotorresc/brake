@@ -5,16 +5,24 @@ import android.nfc.NfcAdapter
 import android.nfc.Tag
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.alvarotc.sleepnfc.core.AdbOutcome
+import com.alvarotc.sleepnfc.core.EnforcerUnavailableException
 import com.alvarotc.sleepnfc.core.LockController
+import com.alvarotc.sleepnfc.core.describe
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.Mode
 import com.alvarotc.sleepnfc.core.isLocked
 import com.alvarotc.sleepnfc.core.Outcome
 import com.alvarotc.sleepnfc.core.Profile
 import com.alvarotc.sleepnfc.core.Reason
+import com.alvarotc.sleepnfc.core.Schedule
 import com.alvarotc.sleepnfc.core.SecretHasher
 import com.alvarotc.sleepnfc.core.Snapshot
+import com.alvarotc.sleepnfc.core.StatsFormat
+import com.alvarotc.sleepnfc.core.TapGate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import rikka.shizuku.Shizuku
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +39,21 @@ fun busyFor(locked: Boolean): Busy = if (locked) Busy.UNLOCKING else Busy.LOCKIN
 /** What the next card tap is for. NONE = plain lock/unlock toggle. */
 enum class Pending { NONE, PAIR, REGENERATE, REMOVE_OWNER, AUTHORIZE_REPAIR }
 
+/** Own-connection status for the Connection row and the connect screen. */
+data class AdbUi(
+    val paired: Boolean = false,
+    val connected: Boolean = false,
+    val onWifi: Boolean = true,
+    val secureSettings: Boolean = false,
+)
+
+/** The card was tapped on a lock with a chosen duration: ask before ending it. */
+data class EarlyUnlock(val remainingMillis: Long, val plannedMillis: Long)
+
 data class UiState(
+    val adb: AdbUi = AdbUi(),
+    /** The message is a failed lock/unlock that "Try again" can repeat. */
+    val canRetry: Boolean = false,
     val loaded: Boolean = false,
     val mode: Mode = Mode.SHIZUKU_NOT_INSTALLED,
     val nfcAvailable: Boolean = true,
@@ -44,6 +66,12 @@ data class UiState(
     /** Profile picked on Home for the next app lock. Null or stale means the default one. */
     val selectedProfileId: String? = null,
     val busy: Busy = Busy.NONE,
+    /** How long the next app lock lasts. Null means until someone unlocks. */
+    val selectedDurationMillis: Long? = null,
+    val earlyUnlock: EarlyUnlock? = null,
+    /** "Turn on Do Not Disturb while locked", and whether the system lets us change Do Not Disturb. */
+    val dndWhileLocked: Boolean = false,
+    val dndAccess: Boolean = false,
 ) {
     /** Profile the app button would lock right now. */
     val selectedProfile: Profile
@@ -92,45 +120,100 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refresh(reapply: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             val mode = app.currentMode()
+            val adbUi = adbStatus()
             val adapter = NfcAdapter.getDefaultAdapter(app)
             _ui.update {
                 it.copy(
                     loaded = true,
                     mode = mode,
+                    adb = adbUi,
                     nfcAvailable = adapter != null,
                     nfcEnabled = adapter?.isEnabled == true,
                     snapshot = controller.snapshot(),
+                    dndWhileLocked = app.effects.dndEnabled(),
+                    dndAccess = app.effects.dndAccessGranted(),
                 )
             }
             var message: String? = null
             if (mode.ready) {
                 try {
                     if (mode == Mode.DEVICE_OWNER) app.deviceOwner.protectSelf()
-                    if (reapply) controller.reapply()
+                    // Own ADB connects on demand (a lock/unlock or "Connect now"), never just for opening the app.
+                    if (reapply && mode != Mode.OWN_ADB) controller.reapply()
                 } catch (e: Exception) {
                     message = "Could not apply policies: ${e.message}"
                 }
             }
+            // Timed locks that came due while the app was closed end now, and the alarm is armed again.
+            if (mode.ready) app.lockAlarms.tickAndRearm()
             val apps = AppRepository.blockableApps(app)
             val snap = controller.snapshot()
+            // Catches up with changes made while the app was away (access granted, notification allowed).
+            app.effects.sync(snap)
             _ui.update { it.copy(snapshot = snap, apps = apps, message = message ?: it.message) }
         }
+    }
+
+    private fun adbStatus() = AdbUi(
+        paired = app.ownAdb.isPaired(),
+        connected = app.ownAdb.isConnected(),
+        onWifi = app.ownAdb.onWifi(),
+        secureSettings = app.ownAdb.hasSecureSettings(),
+    )
+
+    fun refreshAdb() {
+        viewModelScope.launch(Dispatchers.IO) { _ui.update { it.copy(adb = adbStatus(), mode = app.currentMode()) } }
+    }
+
+    /** Connects now (Settings > Connection) so the pill and the next lock/unlock are ready. */
+    fun connectAdbNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val outcome = app.ownAdb.ensureConnected()
+            _ui.update { it.copy(adb = adbStatus()) }
+            post(if (outcome == AdbOutcome.Connected) "Connected" else outcome.describe(unlocking = true))
+        }
+    }
+
+    /** Pairing finished: pick the new mode and clear stale messages. */
+    fun onPaired() {
+        refresh()
+        _ui.update { it.copy(message = null, canRetry = false) }
     }
 
     private fun reloadSnapshot(block: (UiState) -> UiState = { it }) {
         viewModelScope.launch(Dispatchers.IO) {
             val snap = controller.snapshot()
+            // Every change of lock, schedule or timer goes through here: keep the alarm in step.
+            runCatching { app.lockAlarms.rearm(snap) }
             _ui.update { block(it.copy(snapshot = snap)) }
         }
     }
 
-    fun dismissMessage() = _ui.update { it.copy(message = null) }
+    /** The countdown on Home reached zero: end the lock now instead of waiting for the alarm. */
+    fun onTimerElapsed() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { app.lockAlarms.tickAndRearm() }
+            reloadSnapshot()
+        }
+    }
+
+    fun dismissMessage() = _ui.update { it.copy(message = null, canRetry = false) }
+
+    private var retryAction: (() -> Unit)? = null
+
+    fun retry() {
+        val action = retryAction ?: return
+        dismissMessage()
+        action()
+    }
 
     fun dismissCodes() = _ui.update { it.copy(newCodes = null) }
 
     fun setPending(p: Pending) = _ui.update { it.copy(pending = p, message = null) }
 
     fun selectProfile(id: String) = _ui.update { it.copy(selectedProfileId = id) }
+
+    fun selectDuration(millis: Long?) = _ui.update { it.copy(selectedDurationMillis = millis) }
 
     fun toggleApp(profileId: String, pkg: String, checked: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -161,7 +244,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun lockFromApp() = guarded(Busy.LOCKING) {
-        report(controller.lockFromApp(_ui.value.selectedProfile.id)) { "Locked from app" }
+        val duration = _ui.value.selectedDurationMillis
+        report(controller.lockFromApp(_ui.value.selectedProfile.id, duration)) {
+            if (duration != null) "Locked for ${StatsFormat.remaining(duration)}" else "Locked from app"
+        }
+    }
+
+    fun setStrict(durationMillis: Long) = guarded {
+        report(controller.setStrict(durationMillis)) { "Strict mode is on for ${StatsFormat.remaining(durationMillis)}" }
+    }
+
+    fun setProfileSchedule(id: String, schedule: Schedule?) = guarded {
+        report(controller.setProfileSchedule(id, schedule)) { if (schedule == null) "Schedule removed" else "Schedule saved" }
+    }
+
+    // The card's secret waits here, in memory only, while the confirmation is on screen.
+    private var earlySecret: ByteArray? = null
+    private var earlyExpiry: Job? = null
+
+    private fun askEarlyUnlock(secret: ByteArray, ask: Outcome.NeedsConfirmation) {
+        clearEarlySecret()
+        earlySecret = secret.copyOf()
+        _ui.update { it.copy(earlyUnlock = EarlyUnlock(ask.remainingMillis, ask.plannedMillis)) }
+        earlyExpiry = viewModelScope.launch {
+            delay(EARLY_UNLOCK_WINDOW)
+            cancelEarlyUnlock()
+        }
+    }
+
+    private fun clearEarlySecret() {
+        earlyExpiry?.cancel()
+        earlyExpiry = null
+        earlySecret?.fill(0)
+        earlySecret = null
+    }
+
+    fun cancelEarlyUnlock() {
+        clearEarlySecret()
+        _ui.update { it.copy(earlyUnlock = null) }
+    }
+
+    fun confirmEarlyUnlock() {
+        val secret = earlySecret?.copyOf()
+        cancelEarlyUnlock()
+        if (secret == null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _ui.update { it.copy(busy = Busy.UNLOCKING) }
+            try {
+                guardedSuspend { report(controller.confirmEarlyUnlock(secret)) { "Unlocked with card" } }
+            } finally {
+                secret.fill(0)
+                _ui.update { it.copy(busy = Busy.NONE) }
+            }
+            reloadSnapshot()
+        }
     }
 
     fun unlockFromApp() = guarded(Busy.UNLOCKING) {
@@ -176,10 +312,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         report(controller.setHardening(enabled)) { if (enabled) "Hardening ON" else "Hardening OFF" }
     }
 
+    fun setDndWhileLocked(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            app.effects.setDndEnabled(enabled)
+            app.effects.sync(controller.snapshot())
+            _ui.update { it.copy(dndWhileLocked = enabled) }
+        }
+    }
+
+    /** True when the notification permission should be requested now (once, and only if it is missing). */
+    suspend fun shouldAskNotificationPermission(): Boolean = app.effects.shouldAskNotificationPermission()
+
+    /** The permission answer arrived: show the notification if a lock is on. */
+    fun onNotificationPermissionResult() {
+        viewModelScope.launch(Dispatchers.IO) { app.effects.sync(controller.snapshot()) }
+    }
+    private val tapGate = TapGate(System::currentTimeMillis)
+
     /** Called from the NFC callback / intent (any thread). */
     fun onTag(tag: Tag, prefetchedSecret: ByteArray? = null) {
+        // One physical tap can reach us twice (launch intent + reader mode): only the first counts.
+        if (!tapGate.tryStart()) return
         viewModelScope.launch(Dispatchers.IO) {
-            guardedSuspend {
+            try { guardedSuspend {
                 val pending = _ui.value.pending
                 if (pending == Pending.PAIR) {
                     pair(tag)
@@ -191,17 +346,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         handleSecret(pending, secret)
                     }
                 }
-            }
+            } } finally { tapGate.finish() }
         }
     }
 
     private suspend fun handleSecret(pending: Pending, secret: ByteArray) {
         when (pending) {
-            Pending.NONE -> report(run {
+            Pending.NONE -> {
                 _ui.update { it.copy(busy = busyFor(it.snapshot.state.isLocked)) }
-                try { controller.tapCard(secret) } finally { _ui.update { it.copy(busy = Busy.NONE) } }
-            }) {
-                if (it == LockState.UNLOCKED) "Unlocked with card" else "Locked via NFC"
+                val r = try { controller.tapCard(secret) } finally { _ui.update { it.copy(busy = Busy.NONE) } }
+                if (r is Outcome.NeedsConfirmation) askEarlyUnlock(secret, r)
+                else report(r) { if (it == LockState.UNLOCKED) "Unlocked with card" else "Locked via NFC" }
             }
             Pending.REGENERATE -> {
                 val r = controller.regenerateCodes(secret)
@@ -248,7 +403,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun <T> report(outcome: Outcome<T>, success: (T) -> String) {
         when (outcome) {
-            is Outcome.Denied -> post(describe(outcome.reason))
+            is Outcome.Denied -> post(describe(outcome.reason, outcome.remainingMillis))
+            is Outcome.NeedsConfirmation -> Unit
             is Outcome.Success -> {
                 val base = success(outcome.value)
                 val failed = outcome.failedPackages
@@ -257,13 +413,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun post(message: String) = _ui.update { it.copy(message = message) }
+    private fun post(message: String, canRetry: Boolean = false) =
+        _ui.update { it.copy(message = message, canRetry = canRetry) }
 
     private fun guarded(busy: Busy = Busy.NONE, block: suspend () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             _ui.update { it.copy(busy = busy) }
             try {
-                guardedSuspend(block)
+                guardedSuspend(retry = { guarded(busy, block) }, block = block)
             } finally {
                 _ui.update { it.copy(busy = Busy.NONE) }
             }
@@ -271,9 +428,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun guardedSuspend(block: suspend () -> Unit) {
+    private suspend fun guardedSuspend(retry: (() -> Unit)? = null, block: suspend () -> Unit) {
         try {
             block()
+        } catch (e: EnforcerUnavailableException) {
+            // Typed, direction-aware text from the connection layer; the lock state was not touched.
+            retryAction = retry
+            post(e.message ?: "Not available.", canRetry = retry != null)
+            refreshAdb()
         } catch (e: Exception) {
             post("Error: ${e.message ?: e.javaClass.simpleName}")
         }
@@ -281,9 +443,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val REQUEST_SHIZUKU = 4711
+        const val EARLY_UNLOCK_WINDOW = 60_000L
     }
 
-    private fun describe(r: Reason): String = when (r) {
+    private fun left(remaining: Long?) = remaining?.let { ", ${StatsFormat.remaining(it)} left" } ?: ""
+
+    private fun describe(r: Reason, remaining: Long? = null): String = when (r) {
         Reason.WRONG_CARD -> "Wrong card. Nothing changed."
         Reason.NO_CARD -> "No card paired yet."
         Reason.WRONG_CODE -> "Invalid or already used code."
@@ -299,5 +464,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         Reason.INVALID_NAME -> "Give the profile a name."
         Reason.NAME_TAKEN -> "Another profile already has that name."
         Reason.LAST_PROFILE -> "You need at least one profile."
+        Reason.UNLOCK_FAILED -> "Could not unlock: nothing changed. Still locked, try again."
+        Reason.INVALID_SCHEDULE -> "Pick at least one day, and an end time different from the start."
+        Reason.INVALID_DURATION -> "Pick a duration between 1 minute and 24 hours."
+        Reason.TIMED_LOCK -> "This lock ends on its own${left(remaining)}. Only your card can end it early."
+        Reason.STRICT_MODE -> "Strict mode is on${left(remaining)}. Emergency codes are off, your card still works."
+        Reason.STRICT_ACTIVE -> "Strict mode is on${left(remaining)}. It can't be turned off early."
     }
 }

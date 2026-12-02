@@ -1,6 +1,6 @@
 # SleepNFC
 
-Personal Android app that blocks chosen apps using Device Owner APIs (or, with less protection, Shizuku). Locking and unlocking is done with an NFC tag/card or from the app. This is a validation build for one device (Pixel 9a, Android 15+). It is never published.
+Personal Android app that blocks chosen apps using Device Owner APIs (or, with less protection, its own Wireless debugging connection, or Shizuku). Locking and unlocking is done with an NFC tag/card or from the app. This is a validation build for one device (Pixel 9a, Android 15+). It is never published.
 
 ## How it works
 
@@ -44,6 +44,41 @@ Device Owner can only be set when no accounts exist on the device.
 
 4. Re-add your accounts.
 5. Open SleepNFC. If it is not owner it shows this command instead of the normal UI.
+
+## Own connection mode (no device owner, no Shizuku)
+
+SleepNFC can pair with Android's Wireless debugging itself (library: libadb-android 3.1.1, TLS pairing and TLS connect) and run `pm suspend` / `pm unsuspend` and `pm disable-user` / `pm enable` for the Play Store over its own ADB connection to localhost. The commands run as the shell user, exactly like in Shizuku mode, so the same limits apply (bypassable via adb, no hardening, no Clear storage / Force stop protection).
+
+The app picks the enforcer at runtime: device owner, then own connection (paired), then Shizuku (fallback), then setup.
+
+One-time setup:
+
+1. Grant the secure-settings permission from a computer (survives reboot and `adb install -r`; lost on uninstall):
+
+   ```sh
+   adb shell pm grant com.alvarotc.sleepnfc android.permission.WRITE_SECURE_SETTINGS
+   ```
+
+   With it SleepNFC turns Wireless debugging on by itself and sets `adb_allowed_connection_time` to 0 so the key never expires during a long lock. Without it everything still works, but you must keep Wireless debugging on yourself and Android may drop the authorization after about 7 days.
+2. Open SleepNFC > Settings > Connection > Connect SleepNFC (or the setup screen) and follow it: Developer options > Wireless debugging > Pair device with pairing code, tap Start, then type the 6-digit code in the SleepNFC notification (the pairing dialog closes when you switch apps). Allow notifications when asked.
+3. SleepNFC pairs, connects and runs `id` to verify. The key stays in app-private storage and is never logged.
+
+How it behaves:
+
+- Before every lock/unlock (app button or card tap) SleepNFC reconnects on demand: needs Wi-Fi, turns Wireless debugging on if permitted, finds the connect port via mDNS (it changes on every restart) and connects. After a reboot nothing needs doing, just tap.
+- If it cannot connect (no Wi-Fi, Wireless debugging off or silent, key revoked) the lock state is left untouched and the app says so with a "Try again". It needs Wi-Fi: with Wi-Fi off, a lock stays locked until you are back on Wi-Fi.
+- Wireless debugging has to be allowed on each Wi-Fi network once (Android asks when you first turn it on there). If Android switches it off again on an untrusted network, turn it on once by hand.
+- At boot SleepNFC only switches Wireless debugging on (when permitted). There is no background service; pairing uses a foreground service only while the pairing notification is up.
+- Last resort if the app cannot connect: from a computer over USB, `adb shell pm unsuspend <package>` for each blocked app and `adb shell pm enable com.android.vending`.
+
+### Own connection test checklist
+
+1. Install, grant WRITE_SECURE_SETTINGS (command above), open Settings > Connection: "WRITE_SECURE_SETTINGS: Granted".
+2. Connect SleepNFC: pair with the notification, see "Connected". Settings shows Mode "Own connection", Status "Connected".
+3. Stop Shizuku. Pick apps, lock from the app: apps paused, Play Store disabled. Unlock: all back.
+4. Pair a card, lock with the card, reboot. Apps stay paused. Tap the card: unlocks with no manual step (Wi-Fi on).
+5. Lock, turn Wi-Fi off, try to unlock: "Connect to Wi-Fi to unlock", still locked. Wi-Fi on, "Try again": unlocks.
+6. Turn Wireless debugging off by hand, unlock: it switches itself on and unlocks.
 
 ## Shizuku mode (no device owner)
 
@@ -99,4 +134,5 @@ Do these in order. Do not enable hardening before the end.
 - `app/src/main/java/com/alvarotc/sleepnfc/core/`: pure Kotlin state machine (`LockController`), hashing and emergency codes, `Enforcer` / `StateStore` interfaces. Unit tested.
 - `DpmEnforcer`: Device Owner enforcement. `DataStoreStateStore`: persistence. `NfcCodec`: NDEF read/write.
 - `MainActivity`, `MainViewModel`, `ui/MainScreen.kt`: Compose UI and NFC dispatch.
-- `AdminReceiver`, `BootReceiver`: device admin receiver; re-applies state on boot.
+- `adb/`: own wireless-debugging connection (`OwnAdb`, `AdbEnforcer`, `PairingService`); pure state machine and command building in `core/AdbConnect.kt`, `core/PmCommands.kt`.
+- `AdminReceiver`, `BootReceiver`: device admin receiver; re-applies state on boot (own connection mode: only switches Wireless debugging on).

@@ -42,22 +42,24 @@ data class SleepColors(
     /** Selected chip, switch and check fill, and the text on it. */
     val accent: Color,
     val onAccent: Color,
-    /** The tide in Activity's ghost bars. */
+    /** Activity bars: the card part. */
     val tide: Color,
+    /** Activity bars: the app part. Volt on ink, ink on chalk (volt vanishes on light), ink on the flood (volt is the card part there). */
+    val tideAlt: Color,
 )
 
 val DarkSleepColors = SleepColors(
     dark = true, background = Ink, surface = InkRaised, surfaceHigh = InkHigh, line = InkLine,
     text = Chalk, muted = MutedDark, mark = Volt, danger = DangerOnDark, onDanger = Ink,
     toggleOff = ToggleOffDark, scrim = Color(0xBD02040F), hairline = false,
-    accent = Cobalt, onAccent = White, tide = Cobalt,
+    accent = Cobalt, onAccent = White, tide = Cobalt, tideAlt = Volt,
 )
 
 val LightSleepColors = SleepColors(
     dark = false, background = Chalk, surface = Paper, surfaceHigh = TileLight, line = LineLight,
     text = Ink, muted = MutedLight, mark = Cobalt, danger = DangerOnLight, onDanger = White,
     toggleOff = ToggleOffLight, scrim = Color(0x800A0F2E), hairline = true,
-    accent = Cobalt, onAccent = White, tide = Cobalt,
+    accent = Cobalt, onAccent = White, tide = Cobalt, tideAlt = Ink,
 )
 
 /**
@@ -69,7 +71,7 @@ val FloodSleepColors = SleepColors(
     dark = true, background = Cobalt, surface = Color(0x38000000), surfaceHigh = Color(0x52000000),
     line = Color(0x47FFFFFF), text = White, muted = OnFlood, mark = Volt, danger = Volt, onDanger = Ink,
     toggleOff = Color(0x66000000), scrim = Color(0xBD02040F), hairline = false,
-    accent = White, onAccent = Cobalt, tide = Volt,
+    accent = White, onAccent = Cobalt, tide = Volt, tideAlt = Ink,
 )
 
 /** Blends two role sets, so text and surfaces move with the flood instead of flipping. */
@@ -85,6 +87,7 @@ fun lerpColors(a: SleepColors, b: SleepColors, f: Float): SleepColors = when {
         toggleOff = lerp(a.toggleOff, b.toggleOff, f), scrim = lerp(a.scrim, b.scrim, f),
         hairline = if (f > 0.5f) b.hairline else a.hairline,
         accent = lerp(a.accent, b.accent, f), onAccent = lerp(a.onAccent, b.onAccent, f), tide = lerp(a.tide, b.tide, f),
+        tideAlt = lerp(a.tideAlt, b.tideAlt, f),
     )
 }
 

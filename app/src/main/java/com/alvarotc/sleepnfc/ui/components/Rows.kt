@@ -139,7 +139,10 @@ fun SleepCheck(checked: Boolean, modifier: Modifier = Modifier) {
 
 /** Solid message bar. Not the flood colour, so contrast holds on every screen. */
 @Composable
-fun MessageBanner(message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun MessageBanner(
+    message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier,
+    actionLabel: String? = null, onAction: (() -> Unit)? = null,
+) {
     val c = Sleep.colors
     Row(
         modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)
@@ -149,6 +152,7 @@ fun MessageBanner(message: String, onDismiss: () -> Unit, modifier: Modifier = M
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(message, Modifier.weight(1f).padding(vertical = 8.dp), color = c.text, style = SleepType.bodySmall)
+        if (actionLabel != null && onAction != null) SleepButton(actionLabel, onAction, kind = ButtonKind.Quiet, modifier = Modifier)
         SleepButton("OK", onDismiss, kind = ButtonKind.Quiet, modifier = Modifier)
     }
 }
@@ -173,14 +177,18 @@ fun ErrorBlock(title: String, modifier: Modifier = Modifier, body: @Composable C
 
 /** Paper input with mono text, used for emergency codes. Same in both themes. */
 @Composable
-fun CodeField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, mono: Boolean = true) {
+fun CodeField(
+    value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, mono: Boolean = true,
+    numeric: Boolean = false,
+) {
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
         textStyle = (if (mono) SleepType.input else SleepType.row).copy(color = Ink),
         cursorBrush = SolidColor(Cobalt),
-        keyboardOptions = KeyboardOptions(capitalization = if (mono) KeyboardCapitalization.Characters else KeyboardCapitalization.Words, autoCorrectEnabled = !mono),
+        keyboardOptions = if (numeric) KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+        else KeyboardOptions(capitalization = if (mono) KeyboardCapitalization.Characters else KeyboardCapitalization.Words, autoCorrectEnabled = !mono),
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
             Box(

@@ -41,7 +41,11 @@ import com.alvarotc.sleepnfc.ui.components.lockVisual
 import com.alvarotc.sleepnfc.ui.components.rememberFloodProgress
 import com.alvarotc.sleepnfc.ui.screens.ActivityScreen
 import com.alvarotc.sleepnfc.ui.screens.AppPickerScreen
+import com.alvarotc.sleepnfc.ui.screens.CustomDurationSheetContent
 import com.alvarotc.sleepnfc.ui.screens.DeleteProfileSheetContent
+import com.alvarotc.sleepnfc.ui.screens.EarlyUnlockSheetContent
+import com.alvarotc.sleepnfc.ui.screens.ScheduleSheetContent
+import com.alvarotc.sleepnfc.ui.screens.StrictSheetContent
 import com.alvarotc.sleepnfc.ui.screens.ProfileNameSheetContent
 import com.alvarotc.sleepnfc.ui.screens.ProfilesScreen
 import com.alvarotc.sleepnfc.ui.theme.FloodSleepColors
@@ -49,6 +53,7 @@ import com.alvarotc.sleepnfc.ui.theme.LocalSleepColors
 import com.alvarotc.sleepnfc.ui.theme.lerpColors
 import androidx.compose.runtime.CompositionLocalProvider
 import com.alvarotc.sleepnfc.ui.screens.CodeEntrySheetContent
+import com.alvarotc.sleepnfc.ui.screens.ConnectScreen
 import com.alvarotc.sleepnfc.ui.screens.EmergencyCodesSheetContent
 import com.alvarotc.sleepnfc.ui.screens.HomeScreen
 import com.alvarotc.sleepnfc.ui.screens.PairCardSheetContent
@@ -64,19 +69,30 @@ private sealed interface SheetItem {
     /** [profileId] empty means a new profile. */
     data class ProfileName(val profileId: String) : SheetItem
     data class DeleteProfile(val profileId: String) : SheetItem
+    data class EarlyUnlock(val plannedMillis: Long, val remainingMillis: Long) : SheetItem
+    data object CustomDuration : SheetItem
+    data object Strict : SheetItem
+    data class Schedule(val profileId: String) : SheetItem
 }
 
 @Composable
 fun MainScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit) {
     val c = Sleep.colors
+    var connecting by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(c.background)) {
         when {
+            connecting -> {
+                SystemBars(lightIcons = c.dark)
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                    ConnectScreen(state, vm, onClose = { connecting = false })
+                }
+            }
             !state.loaded -> SystemBars(lightIcons = c.dark)
             !state.mode.ready -> {
                 SystemBars(lightIcons = c.dark)
-                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { SetupScreen(state, vm) }
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { SetupScreen(state, vm, onConnect = { connecting = true }) }
             }
-            else -> ReadyScreen(state, vm, themeMode, onThemeMode)
+            else -> ReadyScreen(state, vm, themeMode, onThemeMode, onConnect = { connecting = true })
         }
     }
 }
@@ -93,7 +109,9 @@ private fun SystemBars(lightIcons: Boolean) {
 }
 
 @Composable
-private fun ReadyScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit) {
+private fun ReadyScreen(
+    state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onConnect: () -> Unit,
+) {
     val base = Sleep.colors
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var profilesPage by rememberSaveable { mutableStateOf(false) }
@@ -101,15 +119,22 @@ private fun ReadyScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode,
     var codeEntry by rememberSaveable { mutableStateOf(false) }
     var nameFor by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var customDuration by rememberSaveable { mutableStateOf(false) }
+    var strictSheet by rememberSaveable { mutableStateOf(false) }
+    var scheduleFor by rememberSaveable { mutableStateOf<String?>(null) }
 
     val tone = lockVisual(state.snapshot.state).flood
     val flood = rememberFloodProgress(tone)
     SystemBars(lightIcons = base.dark || tone != FloodTone.None)
 
     val sheet: SheetItem? = state.newCodes?.let { SheetItem.Codes(it) }
+        ?: state.earlyUnlock?.let { SheetItem.EarlyUnlock(it.plannedMillis, it.remainingMillis) }
         ?: state.pending.takeIf { it != Pending.NONE }?.let { SheetItem.Waiting(it) }
         ?: nameFor?.let { SheetItem.ProfileName(it) }
         ?: deleteFor?.let { SheetItem.DeleteProfile(it) }
+        ?: scheduleFor?.let { SheetItem.Schedule(it) }
+        ?: if (customDuration) SheetItem.CustomDuration else null
+        ?: if (strictSheet) SheetItem.Strict else null
         ?: if (codeEntry) SheetItem.CodeEntry else null
 
     FloodBackground(tone, flood)
@@ -124,18 +149,21 @@ private fun ReadyScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode,
                     tab == Tab.Settings && editing != null -> AppPickerScreen(
                         state, vm, editing, onBack = { editingProfile = null },
                         onRename = { nameFor = editing }, onDelete = { deleteFor = editing },
+                        onSchedule = { scheduleFor = editing },
                     )
                     tab == Tab.Settings && profilesPage -> ProfilesScreen(
                         state, onBack = { profilesPage = false }, onOpen = { editingProfile = it }, onNew = { nameFor = "" },
                     )
                     else -> Crossfade(tab, animationSpec = tween(SleepMotion.CROSSFADE), label = "tab") { t ->
                         when (t) {
-                            Tab.Home -> HomeScreen(state, vm)
-                            Tab.Activity -> ActivityScreen()
+                            Tab.Home -> HomeScreen(state, vm, onCustomDuration = { customDuration = true })
+                            Tab.Activity -> ActivityScreen(state.snapshot)
                             Tab.Settings -> SettingsScreen(
                                 state, vm, themeMode, onThemeMode,
                                 onOpenProfiles = { profilesPage = true },
                                 onOpenCodeEntry = { codeEntry = true },
+                                onOpenConnect = onConnect,
+                                onOpenStrict = { strictSheet = true },
                             )
                         }
                     }
@@ -148,7 +176,10 @@ private fun ReadyScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode,
                 enter = fadeIn(tween(SleepMotion.CROSSFADE)) + expandVertically(tween(SleepMotion.CROSSFADE, easing = SleepMotion.EaseOut)),
                 exit = fadeOut(tween(120)) + shrinkVertically(tween(SleepMotion.CROSSFADE, easing = SleepMotion.EaseOut)),
             ) {
-                MessageBanner(state.message ?: last, vm::dismissMessage)
+                MessageBanner(
+                    state.message ?: last, vm::dismissMessage,
+                    actionLabel = if (state.canRetry) "Try again" else null, onAction = vm::retry,
+                )
             }
             BottomNav(tab, { tab = it; profilesPage = false; editingProfile = null }, flood, Modifier.navigationBarsPadding())
         }
@@ -163,6 +194,10 @@ private fun ReadyScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode,
             SheetItem.CodeEntry -> ({ codeEntry = false })
             is SheetItem.ProfileName -> ({ nameFor = null })
             is SheetItem.DeleteProfile -> ({ deleteFor = null })
+            is SheetItem.EarlyUnlock -> vm::cancelEarlyUnlock
+            SheetItem.CustomDuration -> ({ customDuration = false })
+            SheetItem.Strict -> ({ strictSheet = false })
+            is SheetItem.Schedule -> ({ scheduleFor = null })
         },
     ) { item ->
         when (item) {
@@ -184,6 +219,27 @@ private fun ReadyScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode,
                 onConfirm = { vm.deleteProfile(item.profileId); deleteFor = null; editingProfile = null },
                 onCancel = { deleteFor = null },
             )
+            is SheetItem.EarlyUnlock -> EarlyUnlockSheetContent(
+                item.plannedMillis, item.remainingMillis, onConfirm = vm::confirmEarlyUnlock, onCancel = vm::cancelEarlyUnlock,
+            )
+            SheetItem.CustomDuration -> CustomDurationSheetContent(state.selectedDurationMillis) { ms ->
+                vm.selectDuration(ms)
+                customDuration = false
+            }
+            SheetItem.Strict -> StrictSheetContent(
+                state.snapshot.strictUntilMillis?.takeIf { it > System.currentTimeMillis() }, java.time.ZoneId.systemDefault(),
+            ) { ms ->
+                vm.setStrict(ms)
+                strictSheet = false
+            }
+            is SheetItem.Schedule -> {
+                val profile = state.snapshot.profile(item.profileId)
+                ScheduleSheetContent(
+                    profile?.name ?: "This profile", profile?.schedule,
+                    onSave = { vm.setProfileSchedule(item.profileId, it); scheduleFor = null },
+                    onRemove = { vm.setProfileSchedule(item.profileId, null); scheduleFor = null },
+                )
+            }
         }
     }
 }

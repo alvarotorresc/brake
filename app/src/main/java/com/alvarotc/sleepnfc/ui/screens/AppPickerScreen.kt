@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.alvarotc.sleepnfc.MainViewModel
 import com.alvarotc.sleepnfc.UiState
+import com.alvarotc.sleepnfc.core.ScheduleFormat
 import com.alvarotc.sleepnfc.core.isLocked
 import com.alvarotc.sleepnfc.ui.components.AppTile
 import com.alvarotc.sleepnfc.ui.components.Glyph
@@ -66,6 +67,7 @@ fun AppPickerScreen(
     onBack: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    onSchedule: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = Sleep.colors
@@ -91,6 +93,10 @@ fun AppPickerScreen(
                         SettingRow("Card locks this profile", divider = true, trailing = {
                             SleepSwitch(isDefault, { if (it) vm.setDefaultProfile(profile.id) }, enabled = !locked && !isDefault, label = "Card locks this profile")
                         })
+                        SettingRow(
+                            "Schedule", onClick = onSchedule, enabled = !locked, divider = true, chevron = true,
+                            value = profile.schedule?.let(ScheduleFormat::summary) ?: "Off",
+                        )
                         SettingRow(
                             "Delete profile", onClick = onDelete, enabled = !locked && snap.profiles.size > 1,
                             divider = true, titleColor = c.danger,
