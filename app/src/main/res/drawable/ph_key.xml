@@ -1,0 +1,19 @@
+<!-- Generic key glyph from the design (not a Phosphor icon): rounded pebble with three NFC waves, 16 unit stroke, round caps. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path
+        android:pathData="M96,36H160C200,36 220,56 220,96V160C220,200 200,220 160,220H96C56,220 36,200 36,160V96C36,56 56,36 96,36Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M97,111A24,24 0,0 1,97 145M116.8,91.2A52,52 0,0 1,116.8 164.8M136.6,71.4A80,80 0,0 1,136.6 184.6"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
