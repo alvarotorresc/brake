@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.alvarotc.sleepnfc.core.HashedSecret
+import com.alvarotc.sleepnfc.core.LockOrigin
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.ProfileCodec
 import com.alvarotc.sleepnfc.core.SessionCodec
@@ -31,6 +32,10 @@ class DataStoreStateStore(context: Context) : StateStore {
             defaultProfileId = p[DEFAULT_PROFILE]?.takeIf { id -> profiles.any { it.id == id } } ?: profiles.first().id,
             lockedProfileId = p[LOCKED_PROFILE]?.takeIf { id -> profiles.any { it.id == id } },
             lockedAtMillis = p[LOCKED_AT],
+            lockEndsAtMillis = p[LOCK_ENDS_AT],
+            lockOrigin = p[LOCK_ORIGIN]?.let { runCatching { LockOrigin.valueOf(it) }.getOrNull() } ?: LockOrigin.MANUAL,
+            strictUntilMillis = p[STRICT_UNTIL],
+            lastTickMillis = p[LAST_TICK],
             suspended = p[SUSPENDED] ?: emptySet(),
             card = p[CARD]?.let(HashedSecret::decode),
             codes = (p[CODES] ?: emptySet()).mapNotNull(HashedSecret::decode),
@@ -49,6 +54,10 @@ class DataStoreStateStore(context: Context) : StateStore {
             p[DEFAULT_PROFILE] = snapshot.defaultProfileId
             snapshot.lockedProfileId?.let { p[LOCKED_PROFILE] = it } ?: p.remove(LOCKED_PROFILE)
             snapshot.lockedAtMillis?.let { p[LOCKED_AT] = it } ?: p.remove(LOCKED_AT)
+            snapshot.lockEndsAtMillis?.let { p[LOCK_ENDS_AT] = it } ?: p.remove(LOCK_ENDS_AT)
+            p[LOCK_ORIGIN] = snapshot.lockOrigin.name
+            snapshot.strictUntilMillis?.let { p[STRICT_UNTIL] = it } ?: p.remove(STRICT_UNTIL)
+            snapshot.lastTickMillis?.let { p[LAST_TICK] = it } ?: p.remove(LAST_TICK)
             p[SUSPENDED] = snapshot.suspended
             val card = snapshot.card
             if (card != null) p[CARD] = card.encode() else p.remove(CARD)
@@ -68,6 +77,10 @@ class DataStoreStateStore(context: Context) : StateStore {
         val DEFAULT_PROFILE = stringPreferencesKey("default_profile")
         val LOCKED_PROFILE = stringPreferencesKey("locked_profile")
         val LOCKED_AT = longPreferencesKey("locked_at")
+        val LOCK_ENDS_AT = longPreferencesKey("lock_ends_at")
+        val LOCK_ORIGIN = stringPreferencesKey("lock_origin")
+        val STRICT_UNTIL = longPreferencesKey("strict_until")
+        val LAST_TICK = longPreferencesKey("last_tick")
         val SUSPENDED = stringSetPreferencesKey("suspended")
         val CARD = stringPreferencesKey("card_hash")
         val CODES = stringSetPreferencesKey("code_hashes")
