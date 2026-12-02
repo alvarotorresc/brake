@@ -1,0 +1,17 @@
+# Open-source licences shown in Settings, About. One line each: name | licence | text file in this folder.
+# Libraries are the ones in the release runtime classpath (./gradlew :app:dependencies); licence names come from their POMs.
+Phosphor Icons | MIT | phosphor.txt
+Fraunces | SIL Open Font License 1.1 | fraunces.txt
+Figtree | SIL Open Font License 1.1 | figtree.txt
+Martian Mono | SIL Open Font License 1.1 | martian-mono.txt
+AndroidX (Core, Lifecycle, Activity, DataStore) | Apache-2.0 | apache-2.0.txt
+Jetpack Compose and Material 3 | Apache-2.0 | apache-2.0.txt
+Kotlin and kotlinx.coroutines | Apache-2.0 | apache-2.0.txt
+Okio | Apache-2.0 | apache-2.0.txt
+Conscrypt | Apache-2.0 | apache-2.0.txt
+Bouncy Castle (bcprov) | MIT | bouncycastle.txt
+Shizuku API | MIT | shizuku.txt
+libadb-android | Apache-2.0 or GPL-3.0-or-later | apache-2.0.txt
+sun-security-android | GPL-2.0 | gpl-2.0.txt
+spake2-android | LGPL-3.0 | lgpl-3.0.txt
+Sounds | CC0 and original work | sounds.txt
