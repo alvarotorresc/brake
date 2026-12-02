@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -40,12 +41,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.LockVia
 import com.alvarotc.sleepnfc.core.Ongoing
+import com.alvarotc.sleepnfc.BuildConfig
 import com.alvarotc.sleepnfc.core.RecentSession
+import com.alvarotc.sleepnfc.core.SampleGenerator
 import com.alvarotc.sleepnfc.core.Snapshot
 import com.alvarotc.sleepnfc.core.Stats
 import com.alvarotc.sleepnfc.core.StatsFilter
@@ -53,6 +57,7 @@ import com.alvarotc.sleepnfc.core.StatsFormat
 import com.alvarotc.sleepnfc.core.isLocked
 import com.alvarotc.sleepnfc.ui.components.SleepChip
 import com.alvarotc.sleepnfc.ui.components.SleepMotion
+import com.alvarotc.sleepnfc.ui.components.sleepClickable
 import com.alvarotc.sleepnfc.ui.theme.Sleep
 import com.alvarotc.sleepnfc.ui.theme.SleepColors
 import com.alvarotc.sleepnfc.ui.theme.SleepType
@@ -88,17 +93,26 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
         }
     }
     val zone = remember { ZoneId.systemDefault() }
-    val stats = remember(snapshot.sessions, snapshot.state, snapshot.lockedAtMillis, snapshot.lockedProfileId, now) {
-        val at = snapshot.lockedAtMillis
-        val ongoing = if (snapshot.state.isLocked && at != null) {
-            Ongoing(at, if (snapshot.state == LockState.LOCKED_NFC) LockVia.CARD else LockVia.APP, snapshot.activeProfile.name)
-        } else null
-        Stats(snapshot.sessions, ongoing, now, zone)
+    // Debug builds only: preview the screen with generated data. Nothing is read from or written to storage.
+    var sampleOn by rememberSaveable { mutableStateOf(false) }
+    val showSample = BuildConfig.DEBUG && sampleOn
+    val sample = remember(showSample) { if (showSample) SampleGenerator.generate(System.currentTimeMillis(), zone) else null }
+    val stats = remember(sample, snapshot.sessions, snapshot.state, snapshot.lockedAtMillis, snapshot.lockedProfileId, now) {
+        if (sample != null) {
+            Stats(sample.sessions, sample.ongoing, now, zone)
+        } else {
+            val at = snapshot.lockedAtMillis
+            val ongoing = if (snapshot.state.isLocked && at != null) {
+                Ongoing(at, if (snapshot.state == LockState.LOCKED_NFC) LockVia.CARD else LockVia.APP, snapshot.activeProfile.name)
+            } else null
+            Stats(snapshot.sessions, ongoing, now, zone)
+        }
     }
 
     Column(modifier.fillMaxSize()) {
         AppBar("Activity", page = true)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            if (showSample) SampleTag(Modifier.padding(top = 8.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatsFilter.values().forEach { f -> SleepChip(f.label(), selected = f == filter, onClick = { filter = f }, small = true) }
             }
@@ -121,8 +135,30 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
                     recent.forEach { SessionRow(it, today, zone) }
                 }
             }
+            if (BuildConfig.DEBUG) {
+                Text(
+                    if (sampleOn) "Show real data" else "Show sample data",
+                    Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp).heightIn(min = 44.dp)
+                        .sleepClickable({ sampleOn = !sampleOn }, role = Role.Switch)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    color = c.muted, style = SleepType.buttonQuiet, textAlign = TextAlign.Center,
+                )
+            }
             Box(Modifier.height(24.dp))
         }
+    }
+}
+
+/** Marks the screen while it shows generated data, so it is never read as the owner's history. */
+@Composable
+private fun SampleTag(modifier: Modifier = Modifier) {
+    val c = Sleep.colors
+    Row(
+        modifier.border(1.5.dp, c.accent, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(8.dp).background(c.accent, CircleShape))
+        Text("Sample data", color = c.text, style = SleepType.nav)
     }
 }
 
