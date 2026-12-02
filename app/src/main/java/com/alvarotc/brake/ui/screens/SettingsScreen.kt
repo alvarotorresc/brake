@@ -11,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +53,7 @@ fun SettingsScreen(
     val locked = snap.state.isLocked
     val owner = state.mode == Mode.DEVICE_OWNER
     val n = snap.profiles.size
+    val feedback by vm.feedbackSettings.collectAsState()
     Column(modifier.fillMaxSize()) {
         AppBar("Settings", page = true)
         Column(
@@ -175,6 +178,12 @@ fun SettingsScreen(
                             )
                         }
                     }
+                })
+                SettingRow("Sounds", divider = true, trailing = {
+                    BrakeSwitch(feedback.soundsEnabled, vm::setSoundsEnabled, enabled = true, label = "Sounds")
+                })
+                SettingRow("Haptics", divider = true, trailing = {
+                    BrakeSwitch(feedback.hapticsEnabled, vm::setHapticsEnabled, enabled = true, label = "Haptics")
                 })
             }
 

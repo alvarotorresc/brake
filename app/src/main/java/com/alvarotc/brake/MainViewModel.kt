@@ -7,6 +7,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.alvarotc.brake.core.AdbOutcome
 import com.alvarotc.brake.core.EnforcerUnavailableException
+import com.alvarotc.brake.core.FeedbackEvent
+import com.alvarotc.brake.core.FeedbackEvents
+import com.alvarotc.brake.core.FeedbackSettings
 import com.alvarotc.brake.core.LockController
 import com.alvarotc.brake.guard.GuardEnabler
 import com.alvarotc.brake.core.describe
@@ -88,6 +91,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
+
+    private val feedback get() = app.feedback
+
+    /** The Sounds and Haptics switches. */
+    val feedbackSettings: StateFlow<FeedbackSettings> get() = feedback.settings
+
+    fun setSoundsEnabled(enabled: Boolean) = feedback.setSounds(enabled)
+
+    fun setHapticsEnabled(enabled: Boolean) = feedback.setHaptics(enabled)
 
     private val shizukuListener = object : Shizuku.OnBinderReceivedListener, Shizuku.OnBinderDeadListener,
         Shizuku.OnRequestPermissionResultListener {
@@ -176,6 +188,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val outcome = app.ownAdb.ensureConnected()
             _ui.update { it.copy(adb = adbStatus()) }
+            if (outcome == AdbOutcome.Connected) feedback.play(FeedbackEvent.CONNECTION_ESTABLISHED)
             post(if (outcome == AdbOutcome.Connected) "Connected" else outcome.describe(unlocking = true))
         }
     }
@@ -198,7 +211,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** The countdown on Home reached zero: end the lock now instead of waiting for the alarm. */
     fun onTimerElapsed() {
         viewModelScope.launch(Dispatchers.IO) {
+            val before = controller.snapshot()
             runCatching { app.lockAlarms.tickAndRearm() }
+            if (FeedbackEvents.pauseEnded(before, controller.snapshot())) feedback.play(FeedbackEvent.PAUSE_END)
             reloadSnapshot()
         }
     }
@@ -283,21 +298,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun lockFromApp() = guarded(Busy.LOCKING) {
         val duration = _ui.value.selectedDurationMillis
-        report(controller.lockFromApp(_ui.value.selectedProfile.id, duration)) {
+        val r = controller.lockFromApp(_ui.value.selectedProfile.id, duration)
+        if (r is Outcome.Success) feedback.play(FeedbackEvent.LOCK_FROM_APP)
+        report(r) {
             if (duration != null) "Locked for ${StatsFormat.remaining(duration)}" else "Locked from app"
         }
     }
 
     fun startPause() = guarded {
-        report(controller.startPause()) { "Paused for 5 minutes" }
+        val r = controller.startPause()
+        if (r is Outcome.Success) feedback.play(FeedbackEvent.PAUSE_START)
+        report(r) { "Paused for 5 minutes" }
     }
 
     fun setPauseAllowed(id: String, allowed: Boolean) = guarded {
-        report(controller.setPauseAllowed(id, allowed)) { if (allowed) "Pause allowed" else "Pause turned off" }
+        val r = controller.setPauseAllowed(id, allowed)
+        if (r is Outcome.Success) feedback.play(toggle(allowed))
+        report(r) { if (allowed) "Pause allowed" else "Pause turned off" }
     }
 
     fun setStrict(durationMillis: Long) = guarded {
-        report(controller.setStrict(durationMillis)) { "Strict mode is on for ${StatsFormat.remaining(durationMillis)}" }
+        val r = controller.setStrict(durationMillis)
+        if (r is Outcome.Success) feedback.play(FeedbackEvent.STRICT_ON)
+        report(r) { "Strict mode is on for ${StatsFormat.remaining(durationMillis)}" }
     }
 
     fun setProfileSchedule(id: String, schedule: Schedule?) = guarded {
@@ -337,7 +360,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             _ui.update { it.copy(busy = Busy.UNLOCKING) }
             try {
-                guardedSuspend { report(controller.confirmEarlyUnlock(secret)) { "Unlocked with card" } }
+                guardedSuspend {
+                    val r = controller.confirmEarlyUnlock(secret)
+                    FeedbackEvents.forCardTap(r)?.let(feedback::play)
+                    report(r) { "Unlocked with card" }
+                }
             } finally {
                 secret.fill(0)
                 _ui.update { it.copy(busy = Busy.NONE) }
@@ -347,15 +374,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun unlockFromApp() = guarded(Busy.UNLOCKING) {
-        report(controller.unlockFromApp()) { "Unlocked" }
+        val r = controller.unlockFromApp()
+        if (r is Outcome.Success) feedback.play(FeedbackEvent.UNLOCK_FROM_APP)
+        report(r) { "Unlocked" }
     }
 
     fun unlockWithCode(code: String) = guarded(if (_ui.value.snapshot.state.isLocked) Busy.UNLOCKING else Busy.NONE) {
-        report(controller.unlockWithCode(code)) { "Emergency code accepted. You may now pair a new card." }
+        val wasLocked = _ui.value.snapshot.state.isLocked
+        val r = controller.unlockWithCode(code)
+        when {
+            r is Outcome.Success && wasLocked -> feedback.play(FeedbackEvent.UNLOCK_FROM_APP)
+            r is Outcome.Denied -> FeedbackEvents.forDenial(r.reason)?.let(feedback::play)
+        }
+        report(r) { "Emergency code accepted. You may now pair a new card." }
     }
 
     fun setHardening(enabled: Boolean) = guarded {
-        report(controller.setHardening(enabled)) { if (enabled) "Hardening ON" else "Hardening OFF" }
+        val r = controller.setHardening(enabled)
+        if (r is Outcome.Success) feedback.play(toggle(enabled))
+        report(r) { if (enabled) "Hardening ON" else "Hardening OFF" }
     }
 
     fun setDndWhileLocked(enabled: Boolean) {
@@ -363,6 +400,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             app.effects.setDndEnabled(enabled)
             app.effects.sync(controller.snapshot())
             _ui.update { it.copy(dndWhileLocked = enabled) }
+            feedback.play(toggle(enabled))
         }
     }
 
@@ -387,6 +425,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     val secret = prefetchedSecret ?: withContext(Dispatchers.IO) { NfcCodec.read(tag) }
                     if (secret == null) {
+                        feedback.play(FeedbackEvent.KEY_REJECTED)
                         post("Not a Brake card (or unreadable). Nothing changed.")
                     } else {
                         handleSecret(pending, secret)
@@ -401,16 +440,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             Pending.NONE -> {
                 _ui.update { it.copy(busy = busyFor(it.snapshot.state.isLocked)) }
                 val r = try { controller.tapCard(secret) } finally { _ui.update { it.copy(busy = Busy.NONE) } }
+                FeedbackEvents.forCardTap(r)?.let(feedback::play)
                 if (r is Outcome.NeedsConfirmation) askEarlyUnlock(secret, r)
                 else report(r) { if (it == LockState.UNLOCKED) "Unlocked with card" else "Locked via NFC" }
             }
             Pending.REGENERATE -> {
                 val r = controller.regenerateCodes(secret)
+                rejectIfWrongKey(r)
                 report(r) { "New emergency codes generated. Old ones no longer work." }
                 if (r is Outcome.Success) _ui.update { it.copy(newCodes = r.value, pending = Pending.NONE) }
             }
             Pending.REMOVE_OWNER -> {
                 val r = controller.removeDeviceOwner(secret)
+                rejectIfWrongKey(r)
                 report(r) { "Device owner removed. You can uninstall Brake now." }
                 if (r is Outcome.Success) {
                     _ui.update { it.copy(pending = Pending.NONE) }
@@ -419,6 +461,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             Pending.AUTHORIZE_REPAIR -> {
                 val r = controller.authorizeRepair(secret)
+                rejectIfWrongKey(r)
                 if (r is Outcome.Success) {
                     _ui.update { it.copy(pending = Pending.PAIR, message = "Card accepted. Tap the NEW card to pair it.") }
                 } else {
@@ -438,6 +481,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val r = controller.pairCard(secret)
+        if (r is Outcome.Success) feedback.play(FeedbackEvent.KEY_PAIRED)
         report(r) { "Card paired" }
         if (r is Outcome.Success) {
             _ui.update {
@@ -445,6 +489,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         reloadSnapshot()
+    }
+
+    private fun toggle(on: Boolean) = if (on) FeedbackEvent.TOGGLE_ON else FeedbackEvent.TOGGLE_OFF
+
+    /** A wrong or missing key on a key-gated action rejects with the key sound; other denials stay messages. */
+    private fun rejectIfWrongKey(outcome: Outcome<*>) {
+        if (outcome is Outcome.Denied && FeedbackEvents.forDenial(outcome.reason) == FeedbackEvent.KEY_REJECTED) {
+            feedback.play(FeedbackEvent.KEY_REJECTED)
+        }
     }
 
     private fun <T> report(outcome: Outcome<T>, success: (T) -> String) {

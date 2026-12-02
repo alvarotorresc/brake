@@ -23,7 +23,7 @@ object SectionGuard {
         if (specs.isEmpty() || root == null || root.packageName?.toString() != pkg) return false
         val open = specs.any { spec -> spec.markerIds.any { visible(root, it) } }
         if (!open || !cooldown.tryAcquire(pkg)) return false
-        return service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        return GuardFeedback.backOut(service)
     }
 
     private fun visible(root: AccessibilityNodeInfo, id: String): Boolean =

@@ -28,7 +28,7 @@ object WebGuard {
         val host = Domains.hostOf(url) ?: return false
         if (!Domains.isBlocked(host, domains)) return false
         if (!cooldown.tryAcquire(pkg)) return false
-        return service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        return GuardFeedback.backOut(service)
     }
 
     private fun findUrlBar(root: AccessibilityNodeInfo?, viewId: String): AccessibilityNodeInfo? {

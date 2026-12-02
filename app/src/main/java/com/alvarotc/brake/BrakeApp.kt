@@ -21,8 +21,12 @@ class BrakeApp : Application() {
 
     val lockAlarms by lazy { LockAlarms(this) { controller } }
 
+    val visibility = AppVisibility()
+    val feedback by lazy { Feedback(this, FeedbackSettingsStore(brakeDataStore), visibility) }
+
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(visibility)
         // Bind the shell service as soon as Shizuku answers, so a card tap on a cold process finds it ready.
         runCatching { Shizuku.addBinderReceivedListenerSticky { shizuku.warmUp() } }
     }
