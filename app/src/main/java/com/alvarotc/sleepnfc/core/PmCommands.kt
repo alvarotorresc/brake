@@ -35,13 +35,18 @@ object PmCommands {
 object AdbShell {
     fun destination(command: String): String = "shell:$command"
 
+    private val rcLine = Regex("__rc=\\d+\\r?\\n")
+
+    /** True once the `echo __rc=$?` line of a [PmCommands] command has been fully received. */
+    fun hasExitCode(output: String): Boolean = rcLine.containsMatchIn(output)
+
     /**
      * Reads a shell stream to its end. libadb reports a normal end as `IOException("Stream closed.")` when the peer's
      * close arrives while a read is waiting, and as -1 when it arrives first: both are the end of output once the stream
      * is closed. An IOException on a stream that is still open is a real failure and is rethrown. Completeness is
      * checked by the caller through the `__rc=` sentinel.
      */
-    fun readToEnd(read: (ByteArray) -> Int, isClosed: () -> Boolean): String {
+    fun readToEnd(read: (ByteArray) -> Int, isComplete: ((String) -> Boolean)? = null, isClosed: () -> Boolean): String {
         val out = java.io.ByteArrayOutputStream()
         val chunk = ByteArray(4096)
         try {
@@ -49,6 +54,8 @@ object AdbShell {
                 val n = read(chunk)
                 if (n < 0) break
                 out.write(chunk, 0, n)
+                // libadb 3.1.1 can block forever on the read after the last chunk: never read again once complete.
+                if (isComplete != null && isComplete(out.toString(Charsets.UTF_8.name()))) break
             }
         } catch (e: java.io.IOException) {
             if (!isClosed()) throw e
