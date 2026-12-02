@@ -85,6 +85,7 @@ fun AppPickerScreen(
     Column(modifier.fillMaxSize()) {
         BackHeader(profile.name, onBack)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+            item { ProfileBlockedLists(profile, locked, vm) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 16.dp)) {
                     if (locked) Text("Locked. Profiles can't change until you unlock.", color = c.muted, style = SleepType.bodySmall)

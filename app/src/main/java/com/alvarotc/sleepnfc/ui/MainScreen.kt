@@ -40,6 +40,7 @@ import com.alvarotc.sleepnfc.ui.components.Tab
 import com.alvarotc.sleepnfc.ui.components.lockVisual
 import com.alvarotc.sleepnfc.ui.components.rememberFloodProgress
 import com.alvarotc.sleepnfc.ui.screens.ActivityScreen
+import com.alvarotc.sleepnfc.ui.screens.AlwaysBlockedScreen
 import com.alvarotc.sleepnfc.ui.screens.AppPickerScreen
 import com.alvarotc.sleepnfc.ui.screens.CustomDurationSheetContent
 import com.alvarotc.sleepnfc.ui.screens.DeleteProfileSheetContent
@@ -115,6 +116,7 @@ private fun ReadyScreen(
     val base = Sleep.colors
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var profilesPage by rememberSaveable { mutableStateOf(false) }
+    var alwaysPage by rememberSaveable { mutableStateOf(false) }
     var editingProfile by rememberSaveable { mutableStateOf<String?>(null) }
     var codeEntry by rememberSaveable { mutableStateOf(false) }
     var nameFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -151,6 +153,7 @@ private fun ReadyScreen(
                         onRename = { nameFor = editing }, onDelete = { deleteFor = editing },
                         onSchedule = { scheduleFor = editing },
                     )
+                    tab == Tab.Settings && alwaysPage -> AlwaysBlockedScreen(state, vm, onBack = { alwaysPage = false })
                     tab == Tab.Settings && profilesPage -> ProfilesScreen(
                         state, onBack = { profilesPage = false }, onOpen = { editingProfile = it }, onNew = { nameFor = "" },
                     )
@@ -161,6 +164,7 @@ private fun ReadyScreen(
                             Tab.Settings -> SettingsScreen(
                                 state, vm, themeMode, onThemeMode,
                                 onOpenProfiles = { profilesPage = true },
+                                onOpenAlways = { alwaysPage = true },
                                 onOpenCodeEntry = { codeEntry = true },
                                 onOpenConnect = onConnect,
                                 onOpenStrict = { strictSheet = true },
@@ -181,7 +185,7 @@ private fun ReadyScreen(
                     actionLabel = if (state.canRetry) "Try again" else null, onAction = vm::retry,
                 )
             }
-            BottomNav(tab, { tab = it; profilesPage = false; editingProfile = null }, flood, Modifier.navigationBarsPadding())
+            BottomNav(tab, { tab = it; profilesPage = false; alwaysPage = false; editingProfile = null }, flood, Modifier.navigationBarsPadding())
         }
     }
 

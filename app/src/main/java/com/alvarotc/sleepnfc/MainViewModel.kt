@@ -17,6 +17,7 @@ import com.alvarotc.sleepnfc.core.Outcome
 import com.alvarotc.sleepnfc.core.Profile
 import com.alvarotc.sleepnfc.core.Reason
 import com.alvarotc.sleepnfc.core.Schedule
+import com.alvarotc.sleepnfc.core.Section
 import com.alvarotc.sleepnfc.core.SecretHasher
 import com.alvarotc.sleepnfc.core.Snapshot
 import com.alvarotc.sleepnfc.core.StatsFormat
@@ -73,6 +74,8 @@ data class UiState(
     /** "Turn on Do Not Disturb while locked", and whether the system lets us change Do Not Disturb. */
     val dndWhileLocked: Boolean = false,
     val dndAccess: Boolean = false,
+    /** The accessibility service that blocks sections and websites is switched on. */
+    val guardOn: Boolean = false,
 ) {
     /** Profile the app button would lock right now. */
     val selectedProfile: Profile
@@ -148,6 +151,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // Timed locks that came due while the app was closed end now, and the alarm is armed again.
             if (mode.ready) app.lockAlarms.tickAndRearm()
             GuardEnabler.ensure(app)
+            _ui.update { it.copy(guardOn = GuardEnabler.isEnabled(app)) }
             val apps = AppRepository.blockableApps(app)
             val snap = controller.snapshot()
             // Catches up with changes made while the app was away (access granted, notification allowed).
@@ -224,6 +228,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             report(controller.setProfileApps(profileId, next)) { "List updated" }
             reloadSnapshot()
         }
+    }
+
+    fun setProfileSections(id: String, sections: Set<Section>) = guarded {
+        saved(controller.setProfileSections(id, sections), "Sections updated")
+    }
+
+    fun setProfileDomains(id: String, domains: Set<String>) = guarded {
+        saved(controller.setProfileDomains(id, domains), "Websites updated")
+    }
+
+    fun setAlwaysSections(sections: Set<Section>) = guarded {
+        saved(controller.setAlwaysSections(sections), "Sections updated")
+    }
+
+    fun setAlwaysDomains(domains: Set<String>) = guarded {
+        saved(controller.setAlwaysDomains(domains), "Websites updated")
+    }
+
+    /** After a sections or websites change is saved, makes sure the service that enforces it is on. */
+    private suspend fun saved(outcome: Outcome<Unit>, message: String) {
+        report(outcome) { message }
+        if (outcome is Outcome.Success) {
+            GuardEnabler.ensure(app)
+            _ui.update { it.copy(guardOn = GuardEnabler.isEnabled(app)) }
+        }
+    }
+
+    /** Settings button: turns the service on. Returns false when that needs the user (no WRITE_SECURE_SETTINGS). */
+    suspend fun turnOnGuard(): Boolean {
+        val on = withContext(Dispatchers.IO) { GuardEnabler.turnOn(app) }
+        _ui.update { it.copy(guardOn = GuardEnabler.isEnabled(app)) }
+        return on
     }
 
     /** Creates a profile and picks it on Home. */
