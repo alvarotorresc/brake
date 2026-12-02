@@ -81,3 +81,13 @@ object ScheduleFormat {
     /** `Weekdays, 22:00–07:00`. */
     fun summary(s: Schedule): String = "${days(s.days)}, ${time(s.startMinute)}–${time(s.endMinute)}"
 }
+
+/** What the alarm has to wake the app for. */
+object Timeline {
+    /** The earliest of: the end of the lock that is on, and the next schedule start of any profile. Null when there is none. */
+    fun nextWake(s: Snapshot, now: Long, zone: ZoneId): Long? {
+        val end = if (s.state.isLocked) s.lockEndsAtMillis else null
+        val starts = s.profiles.mapNotNull { p -> p.schedule?.let { ScheduleRules.nextStart(it, now, zone) } }
+        return (listOfNotNull(end) + starts).minOrNull()
+    }
+}
