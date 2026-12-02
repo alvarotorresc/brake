@@ -1,6 +1,5 @@
 package com.alvarotc.brake.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,7 +33,6 @@ fun ProfilesScreen(
     val c = Brake.colors
     val snap = state.snapshot
     val locked = snap.state.isLocked
-    BackHandler(onBack = onBack)
     Column(modifier.fillMaxSize()) {
         BackHeader("Profiles", onBack)
         Column(

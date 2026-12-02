@@ -6,7 +6,6 @@ import com.alvarotc.brake.ui.components.panelSlice
 import com.alvarotc.brake.ui.components.BrakeDivider
 import com.alvarotc.brake.ui.components.PhIcon
 import com.alvarotc.brake.ui.components.Ph
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +77,6 @@ fun AppPickerScreen(
     val snap = state.snapshot
     val locked = snap.state.isLocked
     val profile = snap.profile(profileId)
-    BackHandler(onBack = onBack)
     if (profile == null) {
         // Deleted while open.
         onBack()
