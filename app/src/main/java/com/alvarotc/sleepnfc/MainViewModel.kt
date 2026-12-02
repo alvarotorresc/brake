@@ -15,10 +15,13 @@ import com.alvarotc.sleepnfc.core.isLocked
 import com.alvarotc.sleepnfc.core.Outcome
 import com.alvarotc.sleepnfc.core.Profile
 import com.alvarotc.sleepnfc.core.Reason
+import com.alvarotc.sleepnfc.core.Schedule
 import com.alvarotc.sleepnfc.core.SecretHasher
 import com.alvarotc.sleepnfc.core.Snapshot
 import com.alvarotc.sleepnfc.core.StatsFormat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import rikka.shizuku.Shizuku
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +46,9 @@ data class AdbUi(
     val secureSettings: Boolean = false,
 )
 
+/** The card was tapped on a lock with a chosen duration: ask before ending it. */
+data class EarlyUnlock(val remainingMillis: Long, val plannedMillis: Long)
+
 data class UiState(
     val adb: AdbUi = AdbUi(),
     /** The message is a failed lock/unlock that "Try again" can repeat. */
@@ -59,6 +65,9 @@ data class UiState(
     /** Profile picked on Home for the next app lock. Null or stale means the default one. */
     val selectedProfileId: String? = null,
     val busy: Busy = Busy.NONE,
+    /** How long the next app lock lasts. Null means until someone unlocks. */
+    val selectedDurationMillis: Long? = null,
+    val earlyUnlock: EarlyUnlock? = null,
 ) {
     /** Profile the app button would lock right now. */
     val selectedProfile: Profile
@@ -196,6 +205,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectProfile(id: String) = _ui.update { it.copy(selectedProfileId = id) }
 
+    fun selectDuration(millis: Long?) = _ui.update { it.copy(selectedDurationMillis = millis) }
+
     fun toggleApp(profileId: String, pkg: String, checked: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             val current = controller.snapshot().profile(profileId)?.apps ?: emptySet()
@@ -225,7 +236,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun lockFromApp() = guarded(Busy.LOCKING) {
-        report(controller.lockFromApp(_ui.value.selectedProfile.id)) { "Locked from app" }
+        val duration = _ui.value.selectedDurationMillis
+        report(controller.lockFromApp(_ui.value.selectedProfile.id, duration)) {
+            if (duration != null) "Locked for ${StatsFormat.remaining(duration)}" else "Locked from app"
+        }
+    }
+
+    fun setStrict(durationMillis: Long) = guarded {
+        report(controller.setStrict(durationMillis)) { "Strict mode is on for ${StatsFormat.remaining(durationMillis)}" }
+    }
+
+    fun setProfileSchedule(id: String, schedule: Schedule?) = guarded {
+        report(controller.setProfileSchedule(id, schedule)) { if (schedule == null) "Schedule removed" else "Schedule saved" }
+    }
+
+    // The card's secret waits here, in memory only, while the confirmation is on screen.
+    private var earlySecret: ByteArray? = null
+    private var earlyExpiry: Job? = null
+
+    private fun askEarlyUnlock(secret: ByteArray, ask: Outcome.NeedsConfirmation) {
+        clearEarlySecret()
+        earlySecret = secret.copyOf()
+        _ui.update { it.copy(earlyUnlock = EarlyUnlock(ask.remainingMillis, ask.plannedMillis)) }
+        earlyExpiry = viewModelScope.launch {
+            delay(EARLY_UNLOCK_WINDOW)
+            cancelEarlyUnlock()
+        }
+    }
+
+    private fun clearEarlySecret() {
+        earlyExpiry?.cancel()
+        earlyExpiry = null
+        earlySecret?.fill(0)
+        earlySecret = null
+    }
+
+    fun cancelEarlyUnlock() {
+        clearEarlySecret()
+        _ui.update { it.copy(earlyUnlock = null) }
+    }
+
+    fun confirmEarlyUnlock() {
+        val secret = earlySecret?.copyOf()
+        cancelEarlyUnlock()
+        if (secret == null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _ui.update { it.copy(busy = Busy.UNLOCKING) }
+            try {
+                guardedSuspend { report(controller.confirmEarlyUnlock(secret)) { "Unlocked with card" } }
+            } finally {
+                secret.fill(0)
+                _ui.update { it.copy(busy = Busy.NONE) }
+            }
+            reloadSnapshot()
+        }
     }
 
     fun unlockFromApp() = guarded(Busy.UNLOCKING) {
@@ -261,11 +325,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun handleSecret(pending: Pending, secret: ByteArray) {
         when (pending) {
-            Pending.NONE -> report(run {
+            Pending.NONE -> {
                 _ui.update { it.copy(busy = busyFor(it.snapshot.state.isLocked)) }
-                try { controller.tapCard(secret) } finally { _ui.update { it.copy(busy = Busy.NONE) } }
-            }) {
-                if (it == LockState.UNLOCKED) "Unlocked with card" else "Locked via NFC"
+                val r = try { controller.tapCard(secret) } finally { _ui.update { it.copy(busy = Busy.NONE) } }
+                if (r is Outcome.NeedsConfirmation) askEarlyUnlock(secret, r)
+                else report(r) { if (it == LockState.UNLOCKED) "Unlocked with card" else "Locked via NFC" }
             }
             Pending.REGENERATE -> {
                 val r = controller.regenerateCodes(secret)
@@ -352,6 +416,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val REQUEST_SHIZUKU = 4711
+        const val EARLY_UNLOCK_WINDOW = 60_000L
     }
 
     private fun left(remaining: Long?) = remaining?.let { ", ${StatsFormat.remaining(it)} left" } ?: ""
