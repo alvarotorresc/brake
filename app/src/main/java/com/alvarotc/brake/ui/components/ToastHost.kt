@@ -57,8 +57,8 @@ import com.alvarotc.brake.core.swipeDismisses
 import com.alvarotc.brake.core.toastDurationMillis
 import com.alvarotc.brake.ui.theme.Brake
 import com.alvarotc.brake.ui.theme.BrakeType
-import com.alvarotc.brake.ui.theme.Cobalt
-import com.alvarotc.brake.ui.theme.Volt
+import com.alvarotc.brake.ui.theme.AccentLight
+import com.alvarotc.brake.ui.theme.Marigold
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -138,10 +138,11 @@ private fun BrakeToast(toast: QueuedToast, onDismiss: () -> Unit, onAction: (Mes
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(20.dp)
-    // Inverted surface, same on every screen (the flood does not tint it). The action colour is a token that reads on it.
+    // Inverted surface (B2): ink in light, paper in dark; the flood does not tint it. The action is marigold on the
+    // dark toast and cobalt on the light one, both over 4.5:1.
     val bg = c.text
     val fg = c.background
-    val actionColor = if (c.dark) Cobalt else Volt
+    val actionColor = if (c.dark) AccentLight else Marigold
 
     var pressed by remember { mutableStateOf(false) }
     var dragging by remember { mutableStateOf(false) }
