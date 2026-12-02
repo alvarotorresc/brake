@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -130,7 +128,7 @@ fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
                 StatsFilter.values().forEach { f -> SleepChip(f.label(), selected = f == filter, onClick = { filter = f }, small = true) }
             }
             WeekChart(stats, filter, Modifier.padding(top = 20.dp))
-            Row(Modifier.padding(top = 20.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatBox("Today", StatsFormat.duration(stats.today.millis(filter)), Modifier.weight(1f))
                 StatBox("This week", StatsFormat.duration(stats.thisWeek.millis(filter)), Modifier.weight(1f))
                 StatBox("Streak", StatsFormat.streak(stats.streak(filter)), Modifier.weight(1f))
@@ -194,7 +192,7 @@ private fun StatBox(label: String, value: String, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     val valueStyle = SleepType.value.copy(fontSize = VALUE_MAX_SP.sp)
     Column(
-        modifier.fillMaxHeight().drawBehind {
+        modifier.drawBehind {
             val r = 20.dp.toPx()
             drawRoundRect(
                 c.line, cornerRadius = CornerRadius(r), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
