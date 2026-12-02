@@ -1,78 +1,133 @@
 package com.alvarotc.sleepnfc.ui.screens
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.alvarotc.sleepnfc.core.LockState
+import com.alvarotc.sleepnfc.core.LockVia
+import com.alvarotc.sleepnfc.core.Ongoing
+import com.alvarotc.sleepnfc.core.RecentSession
+import com.alvarotc.sleepnfc.core.Snapshot
+import com.alvarotc.sleepnfc.core.Stats
+import com.alvarotc.sleepnfc.core.StatsFilter
+import com.alvarotc.sleepnfc.core.StatsFormat
+import com.alvarotc.sleepnfc.core.isLocked
+import com.alvarotc.sleepnfc.ui.components.SleepChip
 import com.alvarotc.sleepnfc.ui.components.SleepMotion
-import com.alvarotc.sleepnfc.ui.components.tideFill
 import com.alvarotc.sleepnfc.ui.theme.Sleep
+import com.alvarotc.sleepnfc.ui.theme.SleepColors
 import com.alvarotc.sleepnfc.ui.theme.SleepType
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.delay
 
-private val barHeights = listOf(0.38f, 0.62f, 0.46f, 0.80f, 0.54f, 0.30f, 0.68f)
-private val days = listOf("M", "T", "W", "T", "F", "S", "S")
+private val dayLetters = listOf("M", "T", "W", "T", "F", "S", "S")
+private const val RECENT_COUNT = 20
+private const val BARS_GROW_MS = 600
 
-/**
- * Tracking is not built, so this says so. The ghost bars are an outline of what will live here, with a cobalt
- * tide rising and draining through them. No numbers: nothing is recorded.
- */
+private fun StatsFilter.label() = when (this) {
+    StatsFilter.ALL -> "All"
+    StatsFilter.CARD -> "Card"
+    StatsFilter.APP -> "App"
+}
+
+private fun SleepColors.viaColor(via: LockVia): Color = if (via == LockVia.CARD) tide else tideAlt
+
+/** Whether a part of a bar counts under [filter]. A part that does not count is drawn grey, at the same height. */
+private fun StatsFilter.counts(via: LockVia) = this == StatsFilter.ALL || (this == StatsFilter.CARD) == (via == LockVia.CARD)
+
+/** Real numbers from the recorded sessions. The ongoing lock counts live; the clock ticks once a minute. */
 @Composable
-fun ActivityScreen(modifier: Modifier = Modifier) {
+fun ActivityScreen(snapshot: Snapshot, modifier: Modifier = Modifier) {
     val c = Sleep.colors
+    var filter by rememberSaveable { mutableStateOf(StatsFilter.ALL) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            now = System.currentTimeMillis()
+        }
+    }
+    val zone = remember { ZoneId.systemDefault() }
+    val stats = remember(snapshot.sessions, snapshot.state, snapshot.lockedAtMillis, snapshot.lockedProfileId, now) {
+        val at = snapshot.lockedAtMillis
+        val ongoing = if (snapshot.state.isLocked && at != null) {
+            Ongoing(at, if (snapshot.state == LockState.LOCKED_NFC) LockVia.CARD else LockVia.APP, snapshot.activeProfile.name)
+        } else null
+        Stats(snapshot.sessions, ongoing, now, zone)
+    }
+
     Column(modifier.fillMaxSize()) {
         AppBar("Activity", page = true)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Column(Modifier.padding(top = 26.dp)) {
-                Text("Working on it", color = c.text, style = SleepType.section)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatsFilter.values().forEach { f -> SleepChip(f.label(), selected = f == filter, onClick = { filter = f }, small = true) }
+            }
+            WeekChart(stats, filter, Modifier.padding(top = 20.dp))
+            Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatBox("Today", StatsFormat.duration(stats.today.millis(filter)), Modifier.weight(1f))
+                StatBox("This week", StatsFormat.duration(stats.thisWeek.millis(filter)), Modifier.weight(1f))
+                StatBox("Streak", StatsFormat.streak(stats.streak(filter)), Modifier.weight(1f))
+            }
+            Text("Recent sessions", Modifier.padding(top = 28.dp), color = c.text, style = SleepType.title)
+            val recent = stats.recent(RECENT_COUNT)
+            if (recent.isEmpty()) {
                 Text(
-                    "Focus time, streaks and sessions will show up here. Tracking isn't built yet, so nothing is recorded.",
+                    "No sessions yet. Your first lock will show up here.",
                     Modifier.padding(top = 8.dp).widthIn(max = 320.dp), color = c.muted, style = SleepType.body,
                 )
-            }
-            Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TideChart(Modifier.fillMaxWidth().height(150.dp))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    days.forEach { Text(it, Modifier.weight(1f), color = c.muted, style = SleepType.nav.copy(fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)), textAlign = TextAlign.Center) }
+            } else {
+                val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+                Column(Modifier.padding(top = 8.dp)) {
+                    recent.forEach { SessionRow(it, today, zone) }
                 }
             }
-            Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Today", "This week", "Streak").forEach { StatBox(it, Modifier.weight(1f)) }
-            }
+            Box(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun StatBox(label: String, modifier: Modifier) {
+private fun StatBox(label: String, value: String, modifier: Modifier) {
     val c = Sleep.colors
     Column(
         modifier.drawBehind {
@@ -83,52 +138,107 @@ private fun StatBox(label: String, modifier: Modifier) {
             )
         }.padding(12.dp),
     ) {
-        Text(label, color = c.muted, style = SleepType.nav.copy(fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)))
-        Text("--", color = c.muted, style = SleepType.code.copy(fontSize = androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp)))
+        Text(label, color = c.muted, style = SleepType.nav)
+        Text(value, Modifier.padding(top = 2.dp), color = c.text, style = SleepType.value.copy(fontSize = androidx.compose.ui.unit.TextUnit(20f, androidx.compose.ui.unit.TextUnitType.Sp)))
+    }
+}
+
+/**
+ * One stacked bar per day: card part at the bottom, app part on top. Heights follow the week's busiest day and
+ * never change with the filter; the filter only greys the parts that do not count.
+ */
+@Composable
+private fun WeekChart(stats: Stats, filter: StatsFilter, modifier: Modifier) {
+    val c = Sleep.colors
+    val reduce = Sleep.reduceMotion
+    val grow = remember { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(reduce) {
+        if (reduce) grow.snapTo(1f) else grow.animateTo(1f, tween(BARS_GROW_MS, easing = SleepMotion.EaseOut))
+    }
+    val dim = c.muted.copy(alpha = 0.4f)
+    fun partColor(via: LockVia, counts: Boolean): Color = if (counts) c.viaColor(via) else dim
+    val cardColor = animatePart(partColor(LockVia.CARD, filter.counts(LockVia.CARD)), reduce)
+    val appColor = animatePart(partColor(LockVia.APP, filter.counts(LockVia.APP)), reduce)
+    val max = stats.week.maxOf { it.totalMillis }.coerceAtLeast(1L)
+    val todayIndex = stats.week.indexOfFirst { it.date == stats.todayDate }
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+            val gap = 10.dp.toPx()
+            val n = stats.week.size
+            val barW = (size.width - gap * (n - 1) - 8.dp.toPx()) / n
+            val radius = CornerRadius(14.dp.toPx())
+            val stub = 8.dp.toPx()
+            val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+            drawLine(c.line, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 2.dp.toPx(), pathEffect = dash)
+            stats.week.forEachIndexed { i, day ->
+                val total = day.totalMillis
+                if (total <= 0L) return@forEachIndexed
+                val full = (size.height * total / max).coerceAtLeast(stub)
+                val h = full * grow.value
+                val left = 4.dp.toPx() + i * (barW + gap)
+                val top = size.height - h
+                val shape = Path().apply {
+                    addRoundRect(RoundRect(left, top, left + barW, size.height, radius, radius, CornerRadius.Zero, CornerRadius.Zero))
+                }
+                val cardH = h * day.cardMillis / total
+                clipPath(shape) {
+                    drawRect(cardColor, Offset(left, size.height - cardH), Size(barW, cardH))
+                    drawRect(appColor, Offset(left, top), Size(barW, h - cardH))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            dayLetters.forEachIndexed { i, d ->
+                val isToday = i == todayIndex
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(
+                        d,
+                        Modifier.then(if (isToday) Modifier.background(c.accent, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp) else Modifier),
+                        color = if (isToday) c.onAccent else c.muted, style = SleepType.nav, textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun TideChart(modifier: Modifier) {
+private fun animatePart(target: Color, reduce: Boolean): Color =
+    animateColorAsState(target, if (reduce) tween(0) else tween(SleepMotion.CHIP, easing = SleepMotion.EaseOut), label = "barPart").value
+
+@Composable
+private fun SessionRow(s: RecentSession, today: java.time.LocalDate, zone: ZoneId) {
     val c = Sleep.colors
-    val reduce = Sleep.reduceMotion
-    val clock = if (reduce) null else rememberInfiniteTransition(label = "tide").animateFloat(
-        0f, SleepMotion.TIDE.toFloat(),
-        infiniteRepeatable(tween(SleepMotion.TIDE, easing = LinearEasing), RepeatMode.Restart),
-        label = "tideClock",
-    )
-    Canvas(modifier) {
-        val gap = 10.dp.toPx()
-        val n = barHeights.size
-        val barW = (size.width - gap * (n - 1) - 8.dp.toPx()) / n
-        val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-        val radius = CornerRadius(14.dp.toPx())
-        val stroke = Stroke(2.dp.toPx(), pathEffect = dash)
-        drawLine(c.line, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 2.dp.toPx(), pathEffect = dash)
-        barHeights.forEachIndexed { i, frac ->
-            val h = size.height * frac
-            val left = 4.dp.toPx() + i * (barW + gap)
-            val top = size.height - h
-            val shape = Path().apply {
-                addRoundRect(RoundRect(left, top, left + barW, size.height, radius, radius, CornerRadius.Zero, CornerRadius.Zero))
-            }
-            val fill = if (clock == null) 0.4f else {
-                val t = clock.value
-                val period = SleepMotion.TIDE
-                val local = (((t - SleepMotion.TIDE_STAGGER * i) % period + period) % period) / period
-                tideFill(local)
-            }
-            clipPath(shape) {
-                val fh = h * fill
-                drawRect(
-                    Brush.verticalGradient(
-                        listOf(c.tide.copy(alpha = 0.28f), c.tide.copy(alpha = 0.85f)), startY = top, endY = size.height,
-                    ),
-                    topLeft = Offset(left, size.height - fh), size = Size(barW, fh),
-                    alpha = if (clock == null) 0.5f else 1f,
-                )
-            }
-            drawPath(shape, c.line, style = stroke)
+    val date = Instant.ofEpochMilli(s.startMillis).atZone(zone).toLocalDate()
+    Column(
+        Modifier.fillMaxWidth().drawBehind {
+            drawLine(c.line, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+        }.padding(vertical = 12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(StatsFormat.dayLabel(date, today), Modifier.weight(1f), color = c.text, style = SleepType.row)
+            Text(StatsFormat.duration(s.endMillis - s.startMillis), color = c.text, style = SleepType.code)
         }
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "${StatsFormat.timeRange(s.startMillis, if (s.ongoing) null else s.endMillis, zone)} · ${s.profileName}",
+                Modifier.weight(1f), color = c.muted, style = SleepType.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            ViaTag(s.via)
+        }
+    }
+}
+
+@Composable
+private fun ViaTag(via: LockVia) {
+    val c = Sleep.colors
+    val color = c.viaColor(via)
+    Row(
+        Modifier.border(1.5.dp, color, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(Modifier.size(8.dp).background(color, CircleShape))
+        Text(if (via == LockVia.CARD) "Card" else "App", color = c.text, style = SleepType.nav)
     }
 }

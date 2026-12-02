@@ -141,7 +141,7 @@ private fun ReadyScreen(
                     else -> Crossfade(tab, animationSpec = tween(SleepMotion.CROSSFADE), label = "tab") { t ->
                         when (t) {
                             Tab.Home -> HomeScreen(state, vm)
-                            Tab.Activity -> ActivityScreen()
+                            Tab.Activity -> ActivityScreen(state.snapshot)
                             Tab.Settings -> SettingsScreen(
                                 state, vm, themeMode, onThemeMode,
                                 onOpenProfiles = { profilesPage = true },

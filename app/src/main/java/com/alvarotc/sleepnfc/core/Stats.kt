@@ -38,7 +38,7 @@ class Stats(
 ) {
     private val history: List<LockSession> = sessions
     private val all: List<LockSession> = history + listOfNotNull(ongoing?.let { LockSession(it.startMillis, now, it.via, it.profileName) })
-    private val todayDate: LocalDate = dateOf(now)
+    val todayDate: LocalDate = dateOf(now)
 
     /** Monday..Sunday of the current week. Days after today are empty. */
     val week: List<DayStats> = run {
