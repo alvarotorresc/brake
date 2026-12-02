@@ -119,6 +119,7 @@ class LockController(
         val id = newId()
         when (val r = ProfileRules.create(s, id, name)) {
             is Outcome.Denied -> r
+            is Outcome.NeedsConfirmation -> r
             is Outcome.Success -> { store.save(r.value); Outcome.Success(id) }
         }
     }
@@ -142,6 +143,7 @@ class LockController(
     private suspend fun edit(s: Snapshot, rule: (Snapshot) -> Outcome<Snapshot>): Outcome<Unit> =
         when (val r = rule(s)) {
             is Outcome.Denied -> r
+            is Outcome.NeedsConfirmation -> r
             is Outcome.Success -> { store.save(r.value); Outcome.Success(Unit) }
         }
 

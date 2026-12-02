@@ -6,6 +6,9 @@ val LockState.isLocked: Boolean get() = this != LockState.UNLOCKED
 
 enum class LockVia { CARD, APP }
 
+/** How an app lock started. Timed and scheduled locks end by themselves; they count as APP in the history. */
+enum class LockOrigin { MANUAL, DURATION, SCHEDULE }
+
 /** A finished lock: when it started and ended (epoch millis), how it started, and the profile it locked. */
 data class LockSession(val startMillis: Long, val endMillis: Long, val via: LockVia, val profileName: String)
 
@@ -19,6 +22,13 @@ data class Snapshot(
     val lockedProfileId: String? = null,
     /** Epoch millis of the lock. Null when unlocked, or for a lock persisted before this was recorded. */
     val lockedAtMillis: Long? = null,
+    /** When the lock ends by itself (duration or schedule). Null for a lock that stays until someone unlocks. */
+    val lockEndsAtMillis: Long? = null,
+    val lockOrigin: LockOrigin = LockOrigin.MANUAL,
+    /** Strict mode lasts until this time: emergency codes do not unlock while it does. */
+    val strictUntilMillis: Long? = null,
+    /** Last time timed locks and schedules were processed; schedule starts after it and up to now still apply. */
+    val lastTickMillis: Long? = null,
     /** Exactly the packages the last lock asked to suspend; unlock restores these, whatever the profiles say now. */
     val suspended: Set<String> = emptySet(),
     val card: HashedSecret? = null,
@@ -58,6 +68,17 @@ enum class Reason {
     INVALID_NAME,
     NAME_TAKEN,
     LAST_PROFILE,
+    INVALID_SCHEDULE,
+    INVALID_DURATION,
+
+    /** A timed or scheduled lock is on: the app button cannot end it. */
+    TIMED_LOCK,
+
+    /** Strict mode is on: emergency codes do not unlock. */
+    STRICT_MODE,
+
+    /** Strict mode cannot be shortened or turned off early. */
+    STRICT_ACTIVE,
 
     /** The unlock call changed none of the locked apps: the lock stays on so the card (or code) can retry. */
     UNLOCK_FAILED,
@@ -65,7 +86,11 @@ enum class Reason {
 
 sealed interface Outcome<out T> {
     data class Success<T>(val value: T, val failedPackages: List<String> = emptyList()) : Outcome<T>
-    data class Denied(val reason: Reason) : Outcome<Nothing>
+    /** [remainingMillis] is the time left on whatever refused the call (timed lock, strict mode). */
+    data class Denied(val reason: Reason, val remainingMillis: Long? = null) : Outcome<Nothing>
+
+    /** The card ends a timed lock early only after a confirmation; nothing changed yet. */
+    data class NeedsConfirmation(val remainingMillis: Long, val plannedMillis: Long) : Outcome<Nothing>
 }
 
 /** Android-side enforcement, behind an interface so the state machine stays JVM-testable. */

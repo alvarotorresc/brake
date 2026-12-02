@@ -39,4 +39,16 @@ class StatsFormatTest {
         assertEquals("22:10–07:45", StatsFormat.timeRange(s, e, utc))
         assertEquals("22:10–now", StatsFormat.timeRange(s, null, utc))
     }
+
+    @Test fun remainingRoundsUp() {
+        assertEquals("1h 12m", StatsFormat.remaining(72 * 60_000L - 20_000L))
+        assertEquals("1m", StatsFormat.remaining(1_000L))
+        assertEquals("0m", StatsFormat.remaining(0L))
+        assertEquals("2h 00m", StatsFormat.remaining(2 * 3_600_000L))
+    }
+
+    @Test fun clockInZone() {
+        val at = java.time.LocalDateTime.of(2026, 3, 2, 23, 40).atZone(java.time.ZoneId.of("Europe/Madrid")).toInstant().toEpochMilli()
+        assertEquals("23:40", StatsFormat.clock(at, java.time.ZoneId.of("Europe/Madrid")))
+    }
 }

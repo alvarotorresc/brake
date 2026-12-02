@@ -9,7 +9,7 @@ import java.util.Locale
 /** Display strings for the Activity tab. The UI is English, so the locale is fixed. */
 object StatsFormat {
     private val day = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-    private val clock = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+    private val clock: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
     /** `8h 05m`, `45m`, `0m`. Whole minutes, rounded down. */
     fun duration(millis: Long): String {
@@ -18,6 +18,12 @@ object StatsFormat {
         val m = minutes % 60
         return if (h == 0L) "${m}m" else "${h}h ${m.toString().padStart(2, '0')}m"
     }
+
+    /** Time left, rounded up to the minute so a lock never shows `0m` while it is still on: `1h 12m`, `1m`. */
+    fun remaining(millis: Long): String = duration((millis.coerceAtLeast(0L) + 59_999L) / 60_000L * 60_000L)
+
+    /** `23:40`. */
+    fun clock(millis: Long, zone: ZoneId): String = Instant.ofEpochMilli(millis).atZone(zone).format(this.clock)
 
     fun streak(days: Int): String = if (days == 1) "1 day" else "$days days"
 

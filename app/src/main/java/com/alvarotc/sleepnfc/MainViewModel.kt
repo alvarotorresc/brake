@@ -17,6 +17,7 @@ import com.alvarotc.sleepnfc.core.Profile
 import com.alvarotc.sleepnfc.core.Reason
 import com.alvarotc.sleepnfc.core.SecretHasher
 import com.alvarotc.sleepnfc.core.Snapshot
+import com.alvarotc.sleepnfc.core.StatsFormat
 import kotlinx.coroutines.Dispatchers
 import rikka.shizuku.Shizuku
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -299,7 +300,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun <T> report(outcome: Outcome<T>, success: (T) -> String) {
         when (outcome) {
-            is Outcome.Denied -> post(describe(outcome.reason))
+            is Outcome.Denied -> post(describe(outcome.reason, outcome.remainingMillis))
+            is Outcome.NeedsConfirmation -> Unit
             is Outcome.Success -> {
                 val base = success(outcome.value)
                 val failed = outcome.failedPackages
@@ -340,7 +342,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         const val REQUEST_SHIZUKU = 4711
     }
 
-    private fun describe(r: Reason): String = when (r) {
+    private fun left(remaining: Long?) = remaining?.let { ", ${StatsFormat.remaining(it)} left" } ?: ""
+
+    private fun describe(r: Reason, remaining: Long? = null): String = when (r) {
         Reason.WRONG_CARD -> "Wrong card. Nothing changed."
         Reason.NO_CARD -> "No card paired yet."
         Reason.WRONG_CODE -> "Invalid or already used code."
@@ -357,5 +361,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         Reason.NAME_TAKEN -> "Another profile already has that name."
         Reason.LAST_PROFILE -> "You need at least one profile."
         Reason.UNLOCK_FAILED -> "Could not unlock: nothing changed. Still locked, try again."
+        Reason.INVALID_SCHEDULE -> "Pick at least one day, and an end time different from the start."
+        Reason.INVALID_DURATION -> "Pick a duration between 1 minute and 24 hours."
+        Reason.TIMED_LOCK -> "This lock ends on its own${left(remaining)}. Only your card can end it early."
+        Reason.STRICT_MODE -> "Strict mode is on${left(remaining)}. Emergency codes are off, your card still works."
+        Reason.STRICT_ACTIVE -> "Strict mode is on${left(remaining)}. It can't be turned off early."
     }
 }
