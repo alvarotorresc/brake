@@ -96,7 +96,9 @@ private const val FLY_MS = 180
  * bottom padding of the navigation bar. Reduced motion: fade only.
  */
 @Composable
-fun BrakeToastHost(host: ToastHostState, onAction: (MessageAction) -> Unit, modifier: Modifier = Modifier) {
+fun BrakeToastHost(
+    host: ToastHostState, onAction: (MessageAction) -> Unit, onGone: (UiMessage) -> Unit, modifier: Modifier = Modifier,
+) {
     val queue = host.queue
     val current = queue.current
     val reduce = Brake.reduceMotion
@@ -124,7 +126,7 @@ fun BrakeToastHost(host: ToastHostState, onAction: (MessageAction) -> Unit, modi
         else fadeOut(tween(EXIT_MS)) + slideOutVertically(tween(EXIT_MS)) { slideOut },
     ) {
         shown?.let { toast ->
-            BrakeToast(toast, onDismiss = { host.dismiss(toast.id) }, onAction = onAction)
+            BrakeToast(toast, onDismiss = { host.dismiss(toast.id); onGone(toast.message) }, onAction = onAction)
         }
     }
 }
@@ -236,7 +238,7 @@ private fun BrakeToast(toast: QueuedToast, onDismiss: () -> Unit, onAction: (Mes
                 Box(
                     Modifier
                         .heightIn(min = 48.dp).widthIn(min = 48.dp)
-                        .brakeClickable(onClick = { dismiss(); onAction(action) }, shape = RoundedCornerShape(16.dp), focusColor = actionColor)
+                        .brakeClickable(onClick = { onAction(action); dismiss() }, shape = RoundedCornerShape(16.dp), focusColor = actionColor)
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {

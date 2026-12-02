@@ -227,8 +227,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Repeats the request that failed last; set by [guarded] and by the connection errors. */
+    /** Repeats the request that failed. Set only where a notice with a retry is emitted, so a stale one never replays. */
     private var retryAction: (() -> Unit)? = null
+
+    /** The last [guarded] request, a candidate for [retryAction] if it ends in a retryable notice. */
+    private var lastGuardRetry: (() -> Unit)? = null
 
     fun retry() {
         val action = retryAction ?: return
@@ -308,7 +311,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         report(controller.renameProfile(id, name)) { Done.PROFILE_RENAMED }
     }
 
-    // The profile just deleted waits here, in memory only, so the toast can offer Undo.
+    // The profile just deleted waits here, in memory only, for as long as its Undo toast is on screen.
     private var lastDeleted: ProfileRules.Deleted? = null
     private var undoExpiry: Job? = null
 
@@ -326,7 +329,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** "Undo" on the Profile deleted toast. Does nothing once the window has passed. */
+    /** A toast left the screen (or was never shown): an Undo that is gone cannot be pressed any more. */
+    fun onToastGone(message: UiMessage) {
+        if (message.action == MessageAction.UNDO) {
+            lastDeleted = null
+            undoExpiry?.cancel()
+        }
+    }
+
+    /** "Undo" on the Profile deleted toast. Does nothing once the toast is gone. */
     fun undoDeleteProfile() {
         val deleted = lastDeleted ?: return
         lastDeleted = null
@@ -440,7 +451,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onTag(tag: Tag, prefetchedSecret: ByteArray? = null) {
         // One physical tap can reach us twice (launch intent + reader mode): only the first counts.
         if (!tapGate.tryStart()) return
-        retryAction = null
+        lastGuardRetry = null
         viewModelScope.launch(Dispatchers.IO) {
             try { guardedSuspend(onHome = true) {
                 val pending = _ui.value.pending
@@ -528,7 +539,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         outcome: Outcome<T>, name: String? = null, durationMillis: Long? = null, done: (T) -> Done,
     ) {
         when (outcome) {
-            is Outcome.Denied -> emit(Messages.denied(outcome.reason, outcome.remainingMillis, canRetry = retryAction != null))
+            is Outcome.Denied -> {
+                val notice = Messages.denied(outcome.reason, outcome.remainingMillis, canRetry = lastGuardRetry != null)
+                if (notice is Notice.Blocking && notice.error.retry) retryAction = lastGuardRetry
+                emit(notice)
+            }
             is Outcome.NeedsConfirmation -> Unit
             is Outcome.Success -> {
                 // Apps that could not be changed stay listed on Home (failedPackages): no toast for them.
@@ -543,7 +558,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             _ui.update { it.copy(busy = busy) }
             val retry: () -> Unit = { guarded(busy, onHome, block) }
-            retryAction = retry
+            lastGuardRetry = retry
             try {
                 guardedSuspend(retry = retry, onHome = onHome, block = block)
             } finally {
@@ -562,6 +577,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             emit(Messages.unavailable(e.message ?: "Not available.", canRetry = retry != null, onHome = onHome))
             refreshAdb()
         } catch (e: Exception) {
+            retryAction = retry
             emit(Messages.failure(canRetry = retry != null))
         }
     }
@@ -569,6 +585,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         const val REQUEST_SHIZUKU = 4711
         const val EARLY_UNLOCK_WINDOW = 60_000L
-        const val UNDO_WINDOW = 6_500L
+        /** Safety cap: the toast normally decides, this only frees the profile if the toast never shows. */
+        const val UNDO_WINDOW = 60_000L
     }
 }

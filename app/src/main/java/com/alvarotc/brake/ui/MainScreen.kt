@@ -192,7 +192,7 @@ private fun ReadyScreen(
     // Toasts float above the bottom nav, over the content, and under the sheets. The nav is measured, not assumed.
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         BrakeToastHost(
-            toasts, onAction = vm::onMessageAction,
+            toasts, onAction = vm::onMessageAction, onGone = vm::onToastGone,
             modifier = Modifier.navigationBarsPadding().padding(bottom = with(LocalDensity.current) { navHeightPx.toDp() } + 8.dp),
         )
     }
