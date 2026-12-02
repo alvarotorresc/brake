@@ -251,7 +251,7 @@ private fun ReadyScreen(
         sheet,
         onDismiss = when (sheet) {
             is SheetItem.Codes, null -> null
-            is SheetItem.Waiting -> ({ vm.setPending(Pending.NONE) })
+            is SheetItem.Waiting -> if (state.pairDone) null else ({ vm.setPending(Pending.NONE) })
             SheetItem.CodeEntry -> ({ codeEntry = false })
             is SheetItem.ProfileName -> ({ nameFor = null })
             is SheetItem.DeleteProfile -> ({ deleteFor = null })
@@ -263,7 +263,7 @@ private fun ReadyScreen(
     ) { item ->
         when (item) {
             is SheetItem.Codes -> EmergencyCodesSheetContent(item.codes, vm::dismissCodes)
-            is SheetItem.Waiting -> PairCardSheetContent(item.pending) { vm.setPending(Pending.NONE) }
+            is SheetItem.Waiting -> PairCardSheetContent(item.pending, state.pairDone) { vm.setPending(Pending.NONE) }
             SheetItem.CodeEntry -> {
                 LaunchedEffect(Unit) { vm.clearCodeError() }
                 CodeEntrySheetContent(state.codeError, onEdit = vm::clearCodeError) { code ->

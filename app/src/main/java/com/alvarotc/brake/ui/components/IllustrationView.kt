@@ -63,7 +63,7 @@ fun IllustrationView(
         label = "illustrationFloat",
     )
     Box(
-        modifier.fillMaxWidth().widthIn(max = maxWidth).aspectRatio(1f)
+        modifier.widthIn(max = maxWidth).fillMaxWidth().aspectRatio(1f)
             .graphicsLayer {
                 val v = float?.value ?: 0.5f
                 translationY = (v - 0.5f) * 2f * IDLE_RISE.toPx()
