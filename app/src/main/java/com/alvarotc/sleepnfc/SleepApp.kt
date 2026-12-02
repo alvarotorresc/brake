@@ -18,6 +18,8 @@ class SleepApp : Application() {
         LockController(DataStoreStateStore(this), enforcer, protectedPackages = setOf(packageName))
     }
 
+    val lockAlarms by lazy { LockAlarms(this) { controller } }
+
     override fun onCreate() {
         super.onCreate()
         // Bind the shell service as soon as Shizuku answers, so a card tap on a cold process finds it ready.

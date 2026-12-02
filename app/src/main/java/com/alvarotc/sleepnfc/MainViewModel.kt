@@ -129,6 +129,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     message = "Could not apply policies: ${e.message}"
                 }
             }
+            // Timed locks that came due while the app was closed end now, and the alarm is armed again.
+            if (mode.ready) app.lockAlarms.tickAndRearm()
             val apps = AppRepository.blockableApps(app)
             val snap = controller.snapshot()
             _ui.update { it.copy(snapshot = snap, apps = apps, message = message ?: it.message) }
@@ -164,7 +166,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun reloadSnapshot(block: (UiState) -> UiState = { it }) {
         viewModelScope.launch(Dispatchers.IO) {
             val snap = controller.snapshot()
+            // Every change of lock, schedule or timer goes through here: keep the alarm in step.
+            runCatching { app.lockAlarms.rearm(snap) }
             _ui.update { block(it.copy(snapshot = snap)) }
+        }
+    }
+
+    /** The countdown on Home reached zero: end the lock now instead of waiting for the alarm. */
+    fun onTimerElapsed() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { app.lockAlarms.tickAndRearm() }
+            reloadSnapshot()
         }
     }
 

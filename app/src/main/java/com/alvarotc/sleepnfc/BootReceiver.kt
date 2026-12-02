@@ -8,7 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Suspension persists across reboot; re-applying the stored state is belt and braces. */
+/** Suspension persists across reboot; re-applying the stored state is belt and braces. Alarms do not, so they are armed again. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
@@ -27,6 +27,12 @@ class BootReceiver : BroadcastReceiver() {
                 }
             } catch (_: Exception) {
                 // Nothing useful to do from a receiver; the app re-applies on next start.
+            }
+            try {
+                // A timed lock whose end passed while the phone was off ends now; otherwise the alarm is armed again.
+                app.lockAlarms.tickAndRearm()
+            } catch (_: Exception) {
+                // The app runs the same tick when it opens.
             } finally {
                 pending.finish()
             }
