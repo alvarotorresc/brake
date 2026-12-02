@@ -2,7 +2,7 @@ package com.alvarotc.brake.core
 
 /**
  * The bundled illustrations. [drawable] is the resource name (res/drawable-nodpi, WebP), written by
- * tools/illustrations.sh. Four of them are placeholders until the redo is approved; the files keep their names,
+ * tools/illustrations.py. Four of them are placeholders until the redo is approved; the files keep their names,
  * so swapping the art needs no code.
  */
 enum class Illustration(val drawable: String) {
