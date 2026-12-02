@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.alvarotc.sleepnfc.core.AdbOutcome
 import com.alvarotc.sleepnfc.core.EnforcerUnavailableException
 import com.alvarotc.sleepnfc.core.LockController
+import com.alvarotc.sleepnfc.guard.GuardEnabler
 import com.alvarotc.sleepnfc.core.describe
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.Mode
@@ -146,6 +147,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             // Timed locks that came due while the app was closed end now, and the alarm is armed again.
             if (mode.ready) app.lockAlarms.tickAndRearm()
+            GuardEnabler.ensure(app)
             val apps = AppRepository.blockableApps(app)
             val snap = controller.snapshot()
             // Catches up with changes made while the app was away (access granted, notification allowed).

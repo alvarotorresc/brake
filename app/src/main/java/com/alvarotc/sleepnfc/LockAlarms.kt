@@ -8,6 +8,7 @@ import com.alvarotc.sleepnfc.core.LockController
 import com.alvarotc.sleepnfc.core.Outcome
 import com.alvarotc.sleepnfc.core.Snapshot
 import com.alvarotc.sleepnfc.core.Timeline
+import com.alvarotc.sleepnfc.guard.GuardEnabler
 import java.time.ZoneId
 
 /**
@@ -51,6 +52,7 @@ class LockAlarms(private val context: Context, private val controller: () -> Loc
         } catch (_: Exception) {
             true
         }
+        GuardEnabler.ensure(context)
         rearm(controller().snapshot(), notBefore = if (failed) System.currentTimeMillis() + RETRY else 0L)
     }
 
