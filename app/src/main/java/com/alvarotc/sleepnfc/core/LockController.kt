@@ -100,6 +100,32 @@ class LockController(
     }
 
     /**
+     * The 5-minute pause: the apps the lock suspended open for [PAUSE_MILLIS], then are suspended again. The lock
+     * itself (start, end, origin, history) is untouched. One per local day, any kind of lock, never in strict mode.
+     */
+    suspend fun startPause(): Outcome<Long> = mutex.withLock {
+        val s = store.load()
+        val now = clock()
+        PauseRules.denial(s, now, zone())?.let { return Outcome.Denied(it.first, it.second) }
+        val restore = toRestore(s)
+        val failed = enforcer.setLocked(false, restore)
+        if (changedNothing(restore, failed)) {
+            store.save(s.copy(failedPackages = failed))
+            return Outcome.Denied(Reason.UNLOCK_FAILED)
+        }
+        val until = now + PAUSE_MILLIS
+        store.save(
+            s.copy(
+                pauseUntilMillis = until,
+                lastPauseDay = PauseRules.dayOf(now, zone()),
+                suspended = restore,
+                failedPackages = failed,
+            ),
+        )
+        Outcome.Success(until, failed)
+    }
+
+    /**
      * Strict mode (D40): for [durationMillis] emergency codes do not unlock; the card still works.
      * It can be extended, never shortened or turned off early.
      */
@@ -118,6 +144,8 @@ class LockController(
      * Processes what time did since the last call (alarm, boot, app start): ends a lock whose time is up, then
      * starts the schedule whose window began after the last call and has not ended. Never overrides a lock that is on.
      * A timed unlock that changed nothing answers [Reason.UNLOCK_FAILED] and keeps the lock, so the caller retries.
+     * A pause that is over suspends the locked apps again; if that changed nothing the answer is
+     * [Reason.PAUSE_RESUME_FAILED] and the expired pause stays marked, so the next tick retries.
      */
     suspend fun tick(): Outcome<LockState> = mutex.withLock {
         val now = clock()
@@ -126,6 +154,10 @@ class LockController(
         val end = s.lockEndsAtMillis
         if (s.state.isLocked && end != null && end <= now) {
             result = unlockLocked(s)
+            s = store.load()
+        }
+        if (s.state.isLocked && s.pauseUntilMillis?.let { it <= now } == true) {
+            resumeLocked(s).let { if (it is Outcome.Denied) result = it }
             s = store.load()
         }
         if (!s.state.isLocked) {
@@ -158,6 +190,10 @@ class LockController(
     }
 
     /** Sets or clears (null) the profile's weekly lock window. Not while locked, like every profile edit. */
+    suspend fun setPauseAllowed(id: String, allowed: Boolean): Outcome<Unit> = mutex.withLock {
+        edit(store.load()) { ProfileRules.setPauseAllowed(it, id, allowed) }
+    }
+
     suspend fun setProfileSchedule(id: String, schedule: Schedule?): Outcome<Unit> = mutex.withLock {
         edit(store.load()) { ProfileRules.setSchedule(it, id, schedule) }
     }
@@ -261,9 +297,13 @@ class LockController(
     /** Re-applies the stored state to the system (boot, app start). */
     suspend fun reapply(): Outcome<Unit> = mutex.withLock {
         val s = store.load()
-        val failed = enforcer.setLocked(s.state.isLocked, if (s.state.isLocked) toRestore(s) else s.blocked)
+        // A pause in progress keeps the apps open; one that is over (or was missed) is re-suspended here.
+        val paused = s.isPaused(clock())
+        val restore = if (s.state.isLocked) toRestore(s) else s.blocked
+        val failed = if (paused) s.failedPackages else enforcer.setLocked(s.state.isLocked, restore)
         enforcer.setHardening(s.hardening)
-        store.save(s.copy(failedPackages = failed))
+        val resumed = s.state.isLocked && !paused && s.pauseUntilMillis != null && !changedNothing(restore, failed)
+        store.save(s.copy(failedPackages = failed, pauseUntilMillis = if (resumed) null else s.pauseUntilMillis))
         Outcome.Success(Unit, failed)
     }
 
@@ -286,6 +326,7 @@ class LockController(
                 lockedAtMillis = clock(),
                 lockEndsAtMillis = endsAt,
                 lockOrigin = origin,
+                pauseUntilMillis = null,
                 // Leftovers from a failed unsuspend ride along so the next unlock retries them.
                 suspended = s.suspended + profile.apps,
                 repairAllowed = false,
@@ -301,6 +342,18 @@ class LockController(
         if (changedNothing(restore, failed)) return stayLocked(s, failed)
         store.save(unlockedCopy(s, failed))
         return Outcome.Success(LockState.UNLOCKED, failed)
+    }
+
+    /** Suspends exactly what the lock suspended, after a pause. Changed nothing: the pause stays marked for a retry. */
+    private suspend fun resumeLocked(s: Snapshot): Outcome<LockState> {
+        val restore = toRestore(s)
+        val failed = enforcer.setLocked(true, restore)
+        if (changedNothing(restore, failed)) {
+            store.save(s.copy(failedPackages = failed))
+            return Outcome.Denied(Reason.PAUSE_RESUME_FAILED)
+        }
+        store.save(s.copy(pauseUntilMillis = null, failedPackages = failed))
+        return Outcome.Success(s.state, failed)
     }
 
     /** True when an unlock call left every locked app suspended. A partial unlock still unlocks. */
@@ -323,6 +376,7 @@ class LockController(
         lockedAtMillis = null,
         lockEndsAtMillis = null,
         lockOrigin = LockOrigin.MANUAL,
+        pauseUntilMillis = null,
         suspended = failed.toSet(),
         failedPackages = failed,
     )
@@ -342,6 +396,7 @@ class LockController(
         const val MIN_SECRET_SIZE = 16
         const val MIN_DURATION = 60_000L
         const val MAX_DURATION = 24 * 3_600_000L
+        const val PAUSE_MILLIS = 5 * 60_000L
         const val MAX_STRICT = 30 * 24 * 3_600_000L
     }
 }

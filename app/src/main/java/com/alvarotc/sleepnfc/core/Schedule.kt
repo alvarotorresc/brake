@@ -85,13 +85,14 @@ object ScheduleFormat {
 /** What the alarm has to wake the app for. */
 object Timeline {
     /**
-     * The earliest of: the end of the lock that is on, and the next schedule start of any profile counted from the
+     * The earliest of: the end of the lock that is on, the end of its pause, and the next schedule start of any profile counted from the
      * last tick (so a start that was missed is still due). A result in the past means "wake now". Null when there is none.
      */
     fun nextWake(s: Snapshot, now: Long, zone: ZoneId): Long? {
         val end = if (s.state.isLocked) s.lockEndsAtMillis else null
         val from = minOf(s.lastTickMillis ?: now, now)
         val starts = s.profiles.mapNotNull { p -> p.schedule?.let { ScheduleRules.nextStart(it, from, zone) } }
-        return (listOfNotNull(end) + starts).minOrNull()
+        val pauseEnd = if (s.state.isLocked) s.pauseUntilMillis else null
+        return (listOfNotNull(end, pauseEnd) + starts).minOrNull()
     }
 }

@@ -33,6 +33,7 @@ data class LockNotice(val title: String, val text: String, val sinceMillis: Long
             if (!s.state.isLocked) return null
             val end = s.lockEndsAtMillis?.takeIf { s.state == LockState.LOCKED_APP }
             val how = when {
+                s.isPaused(nowMillis) -> "Paused until ${StatsFormat.clock(s.pauseUntilMillis!!, zone)}"
                 s.state == LockState.LOCKED_NFC -> "Locked with the card"
                 end != null -> "Locked until ${StatsFormat.until(end, nowMillis, zone)}"
                 else -> "Locked from the app"

@@ -1,5 +1,7 @@
 package com.alvarotc.sleepnfc.core
 
+import java.time.ZoneId
+
 const val DEFAULT_PROFILE_ID = "default"
 const val DEFAULT_PROFILE_NAME = "Default"
 
@@ -152,4 +154,20 @@ object ProfileCodec {
      */
     fun migrate(legacyBlocked: Set<String>, encoded: String?): List<Profile> =
         decode(encoded).ifEmpty { listOf(Profile(DEFAULT_PROFILE_ID, DEFAULT_PROFILE_NAME, legacyBlocked)) }
+}
+
+/** Who may pause and when: one 5-minute pause per local calendar day, never in strict mode. */
+object PauseRules {
+    fun dayOf(nowMillis: Long, zone: ZoneId): String = java.time.Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate().toString()
+
+    /** Why a pause cannot start now, with the time left on what refused it (strict mode); null when it can. */
+    fun denial(s: Snapshot, nowMillis: Long, zone: ZoneId): Pair<Reason, Long?>? {
+        if (!s.state.isLocked) return Reason.NOT_LOCKED to null
+        if (s.pauseUntilMillis != null) return Reason.PAUSE_ACTIVE to null
+        if (!s.activeProfile.pauseAllowed) return Reason.PAUSE_NOT_ALLOWED to null
+        val strictLeft = s.strictUntilMillis?.let { it - nowMillis } ?: 0L
+        if (strictLeft > 0) return Reason.STRICT_MODE to strictLeft
+        if (s.lastPauseDay == dayOf(nowMillis, zone)) return Reason.PAUSE_USED_TODAY to null
+        return null
+    }
 }

@@ -252,6 +252,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun startPause() = guarded {
+        report(controller.startPause()) { "Paused for 5 minutes" }
+    }
+
+    fun setPauseAllowed(id: String, allowed: Boolean) = guarded {
+        report(controller.setPauseAllowed(id, allowed)) { if (allowed) "Pause allowed" else "Pause turned off" }
+    }
+
     fun setStrict(durationMillis: Long) = guarded {
         report(controller.setStrict(durationMillis)) { "Strict mode is on for ${StatsFormat.remaining(durationMillis)}" }
     }
@@ -470,7 +478,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         Reason.INVALID_SCHEDULE -> "Pick at least one day, and an end time different from the start."
         Reason.INVALID_DURATION -> "Pick a duration between 1 minute and 24 hours."
         Reason.TIMED_LOCK -> "This lock ends on its own${left(remaining)}. Only your card can end it early."
-        Reason.STRICT_MODE -> "Strict mode is on${left(remaining)}. Emergency codes are off, your card still works."
+        Reason.STRICT_MODE -> "Strict mode is on${left(remaining)}. Emergency codes and pauses are off, your card still works."
+        Reason.PAUSE_NOT_ALLOWED -> "This profile doesn't allow a pause."
+        Reason.PAUSE_USED_TODAY -> "You already used today's pause. It resets at midnight."
+        Reason.PAUSE_ACTIVE -> "A pause is already running."
+        Reason.PAUSE_RESUME_FAILED -> "Could not lock the apps again. Retrying shortly."
         Reason.STRICT_ACTIVE -> "Strict mode is on${left(remaining)}. It can't be turned off early."
     }
 }
