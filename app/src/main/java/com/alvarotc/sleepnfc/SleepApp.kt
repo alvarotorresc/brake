@@ -14,8 +14,9 @@ class SleepApp : Application() {
     val shizuku by lazy { ShizukuEnforcer(this) }
     val ownAdb by lazy { OwnAdb(this) }
     val enforcer by lazy { ModeEnforcer(::currentMode, deviceOwner, shizuku, AdbEnforcer(this, ownAdb)) }
+    val effects by lazy { SystemEffects(this) }
     val controller by lazy {
-        LockController(DataStoreStateStore(this), enforcer, protectedPackages = setOf(packageName))
+        LockController(EffectsStateStore(DataStoreStateStore(this), effects), enforcer, protectedPackages = setOf(packageName))
     }
 
     override fun onCreate() {

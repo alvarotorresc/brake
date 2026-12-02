@@ -16,6 +16,8 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                // Notifications do not survive a reboot: put the lock one back, whatever mode we are in.
+                app.effects.sync(app.controller.snapshot())
                 // No enforcer available (e.g. Shizuku not running after boot): leave persisted state untouched.
                 val mode = app.currentMode()
                 if (mode == Mode.OWN_ADB) {
