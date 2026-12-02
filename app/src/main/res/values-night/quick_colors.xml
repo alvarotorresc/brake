@@ -1,0 +1,8 @@
+<resources>
+    <color name="quick_surface">#111845</color>
+    <color name="quick_line">#2A3470</color>
+    <color name="quick_text">#EEF1FA</color>
+    <color name="quick_muted">#A3ACDB</color>
+    <color name="quick_cobalt">#2446FF</color>
+    <color name="quick_volt">#FFE14D</color>
+</resources>

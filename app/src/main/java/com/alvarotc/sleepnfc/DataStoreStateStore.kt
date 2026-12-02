@@ -21,7 +21,8 @@ import kotlinx.coroutines.flow.first
 internal val Context.sleepDataStore: DataStore<Preferences> by preferencesDataStore(name = "sleepnfc")
 
 class DataStoreStateStore(context: Context) : StateStore {
-    private val ds = context.applicationContext.sleepDataStore
+    private val appContext = context.applicationContext
+    private val ds = appContext.sleepDataStore
 
     override suspend fun load(): Snapshot {
         val p = ds.data.first()
@@ -67,6 +68,8 @@ class DataStoreStateStore(context: Context) : StateStore {
             p[FAILED] = snapshot.failedPackages.toSet()
             p[SESSIONS] = SessionCodec.encode(snapshot.sessions)
         }
+        // The one place every state change passes through: keep the tile and widget in step.
+        runCatching { QuickSurfaces.refresh(appContext, snapshot) }
     }
 
     private companion object {

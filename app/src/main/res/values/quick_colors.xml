@@ -1,0 +1,9 @@
+<resources>
+    <!-- Widget surface and text: Paper/Ink in light, InkRaised/Chalk in dark (ui/theme/Color.kt). -->
+    <color name="quick_surface">#FAFBFF</color>
+    <color name="quick_line">#D3D9EE</color>
+    <color name="quick_text">#0A0F2E</color>
+    <color name="quick_muted">#4A5075</color>
+    <color name="quick_cobalt">#2446FF</color>
+    <color name="quick_volt">#FFE14D</color>
+</resources>
