@@ -4,7 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import com.alvarotc.sleepnfc.core.BackCooldown
+import com.alvarotc.sleepnfc.core.Cooldown
 import com.alvarotc.sleepnfc.core.Browsers
 import com.alvarotc.sleepnfc.core.Domains
 
@@ -12,7 +12,7 @@ import com.alvarotc.sleepnfc.core.Domains
 object WebGuard {
     private const val COOLDOWN_MILLIS = 1_500L
     private const val MAX_WALK_NODES = 500
-    private val cooldown = BackCooldown(COOLDOWN_MILLIS) { SystemClock.elapsedRealtime() }
+    private val cooldown = Cooldown(COOLDOWN_MILLIS) { SystemClock.elapsedRealtime() }
 
     fun handle(
         service: AccessibilityService,

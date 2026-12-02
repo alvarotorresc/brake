@@ -4,9 +4,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class BackCooldownTest {
+class CooldownTest {
     private var now = 0L
-    private val cooldown = BackCooldown(cooldownMillis = 1_500L, clock = { now })
+    private val cooldown = Cooldown(intervalMillis = 1_500L, clock = { now })
 
     @Test fun firstActionForAKeyIsAllowed() {
         assertTrue(cooldown.tryAcquire("com.android.chrome"))
