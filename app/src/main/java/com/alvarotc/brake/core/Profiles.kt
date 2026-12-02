@@ -59,6 +59,28 @@ object ProfileRules {
         return Outcome.Success(s.copy(profiles = left, defaultProfileId = default))
     }
 
+    /** A profile as it was just before it was deleted, enough to put it back where it was. */
+    data class Deleted(val profile: Profile, val index: Int, val wasDefault: Boolean)
+
+    /** What [delete] would remove, or null when the profile is not there. */
+    fun deleted(s: Snapshot, id: String): Deleted? {
+        val i = s.profiles.indexOfFirst { it.id == id }
+        return if (i < 0) null else Deleted(s.profiles[i], i, s.defaultProfileId == id)
+    }
+
+    /** Undo of [delete]. Refused while locked, when the name was taken in the meantime or the id is back already. */
+    fun restore(s: Snapshot, d: Deleted): Outcome<Snapshot> {
+        if (s.state.isLocked) return Outcome.Denied(Reason.LOCKED)
+        if (s.profile(d.profile.id) != null) return Outcome.Denied(Reason.NAME_TAKEN)
+        if (s.profiles.any { it.name.equals(d.profile.name, ignoreCase = true) }) return Outcome.Denied(Reason.NAME_TAKEN)
+        val profiles = s.profiles.toMutableList().apply { add(d.index.coerceIn(0, size), d.profile) }
+        return Outcome.Success(s.copy(profiles = profiles, defaultProfileId = if (d.wasDefault) d.profile.id else s.defaultProfileId))
+    }
+
+    /** Why [raw] cannot be a profile name (empty, or taken by another profile), or null when it can. */
+    fun nameProblem(s: Snapshot, raw: String, ignoring: String? = null): Reason? =
+        (checkName(s, raw, ignoring) as? Outcome.Denied)?.reason
+
     fun setDefault(s: Snapshot, id: String): Outcome<Snapshot> {
         if (s.state.isLocked) return Outcome.Denied(Reason.LOCKED)
         if (s.profile(id) == null) return Outcome.Denied(Reason.UNKNOWN_PROFILE)

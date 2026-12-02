@@ -260,6 +260,13 @@ class LockController(
         edit(store.load()) { ProfileRules.delete(it, id) }
     }
 
+    /** The profile as [deleteProfile] is about to remove it (read before deleting, to offer Undo). */
+    suspend fun deletedProfile(id: String): ProfileRules.Deleted? = mutex.withLock { ProfileRules.deleted(store.load(), id) }
+
+    suspend fun restoreProfile(d: ProfileRules.Deleted): Outcome<Unit> = mutex.withLock {
+        edit(store.load()) { ProfileRules.restore(it, d) }
+    }
+
     suspend fun setDefaultProfile(id: String): Outcome<Unit> = mutex.withLock {
         edit(store.load()) { ProfileRules.setDefault(it, id) }
     }

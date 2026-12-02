@@ -14,6 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.ui.components.CodeField
 import com.alvarotc.brake.ui.components.RowShape
@@ -43,7 +46,7 @@ fun ColumnScope.EmergencyCodesSheetContent(codes: List<String>, onDone: () -> Un
 
 /** Settings entry for the same code field the locked screen has inline. Also used when a card is lost. */
 @Composable
-fun ColumnScope.CodeEntrySheetContent(onSubmit: (String) -> Unit) {
+fun ColumnScope.CodeEntrySheetContent(error: String?, onEdit: () -> Unit, onSubmit: (String) -> Unit) {
     val c = Brake.colors
     var code by rememberSaveable { mutableStateOf("") }
     Text("Emergency code", color = c.text, style = BrakeType.title)
@@ -51,20 +54,41 @@ fun ColumnScope.CodeEntrySheetContent(onSubmit: (String) -> Unit) {
         "A valid code unlocks the phone, even without the card, and lets you pair a new card. Each code works once.",
         Modifier.padding(top = 4.dp), color = c.muted, style = BrakeType.body,
     )
-    CodeField(code, { code = it }, "XXXX-XXXX-XXXX", Modifier.padding(top = 18.dp, bottom = 14.dp))
+    CodeField(code, { code = it; onEdit() }, "XXXX-XXXX-XXXX", Modifier.padding(top = 18.dp, bottom = if (error == null) 14.dp else 6.dp))
+    FieldError(error, Modifier.padding(bottom = 14.dp))
     BrakeButton("Use code", { onSubmit(code) }, enabled = code.isNotBlank(), block = true)
 }
 
-/** Create or rename a profile. */
+/** Error under a field. Announced when it appears; a field error never floats. */
 @Composable
-fun ColumnScope.ProfileNameSheetContent(initial: String, onSubmit: (String) -> Unit) {
+fun FieldError(text: String?, modifier: Modifier = Modifier) {
+    if (text == null) return
+    Text(
+        text, modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        color = Brake.colors.danger, style = BrakeType.bodySmall,
+    )
+}
+
+/**
+ * Create or rename a profile. [problem] is the reason the name cannot be used (empty, taken) or null; it is shown
+ * under the field after a first try, and the sheet stays open until the name is good.
+ */
+@Composable
+fun ColumnScope.ProfileNameSheetContent(initial: String, problem: (String) -> String?, onSubmit: (String) -> Unit) {
     val c = Brake.colors
     val isNew = initial.isEmpty()
     var name by rememberSaveable(initial) { mutableStateOf(initial) }
+    var tried by rememberSaveable(initial) { mutableStateOf(false) }
+    val error = if (tried) problem(name) else null
     Text(if (isNew) "New profile" else "Rename profile", color = c.text, style = BrakeType.title)
     Text("A short name, like Work or Night. Up to ${com.alvarotc.brake.core.ProfileRules.MAX_NAME} characters.", Modifier.padding(top = 4.dp), color = c.muted, style = BrakeType.body)
-    CodeField(name, { name = it.take(com.alvarotc.brake.core.ProfileRules.MAX_NAME) }, "Profile name", Modifier.padding(top = 18.dp, bottom = 14.dp), mono = false)
-    BrakeButton(if (isNew) "Create profile" else "Save name", { onSubmit(name) }, enabled = name.isNotBlank(), block = true)
+    CodeField(name, { name = it.take(com.alvarotc.brake.core.ProfileRules.MAX_NAME) }, "Profile name", Modifier.padding(top = 18.dp, bottom = if (error == null) 14.dp else 6.dp), mono = false)
+    FieldError(error, Modifier.padding(bottom = 14.dp))
+    BrakeButton(
+        if (isNew) "Create profile" else "Save name",
+        { if (problem(name) == null) onSubmit(name) else tried = true },
+        enabled = name.isNotBlank(), block = true,
+    )
 }
 
 @Composable

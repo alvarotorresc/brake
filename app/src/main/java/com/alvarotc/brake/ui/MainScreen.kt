@@ -4,27 +4,33 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import com.alvarotc.brake.core.Messages
+import com.alvarotc.brake.core.ProfileRules
+import com.alvarotc.brake.ui.components.BrakeToastHost
+import com.alvarotc.brake.ui.components.ToastHostState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.alvarotc.brake.MainViewModel
@@ -33,7 +39,6 @@ import com.alvarotc.brake.UiState
 import com.alvarotc.brake.ui.components.BottomNav
 import com.alvarotc.brake.ui.components.FloodBackground
 import com.alvarotc.brake.ui.components.FloodTone
-import com.alvarotc.brake.ui.components.MessageBanner
 import com.alvarotc.brake.ui.components.BrakeMotion
 import com.alvarotc.brake.ui.components.BrakeSheetHost
 import com.alvarotc.brake.ui.components.Tab
@@ -80,6 +85,9 @@ private sealed interface SheetItem {
 fun MainScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit) {
     val c = Brake.colors
     var connecting by rememberSaveable { mutableStateOf(false) }
+    // Messages are events: they are taken from the view model here and shown one by one by the host in ReadyScreen.
+    val toasts = remember { ToastHostState() }
+    LaunchedEffect(vm) { vm.messages.collect(toasts::show) }
     Box(Modifier.fillMaxSize().background(c.background)) {
         when {
             connecting -> {
@@ -93,7 +101,7 @@ fun MainScreen(state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeM
                 SystemBars(lightIcons = c.dark)
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { SetupScreen(state, vm, onConnect = { connecting = true }) }
             }
-            else -> ReadyScreen(state, vm, themeMode, onThemeMode, onConnect = { connecting = true })
+            else -> ReadyScreen(state, vm, toasts, themeMode, onThemeMode, onConnect = { connecting = true })
         }
     }
 }
@@ -111,8 +119,9 @@ private fun SystemBars(lightIcons: Boolean) {
 
 @Composable
 private fun ReadyScreen(
-    state: UiState, vm: MainViewModel, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onConnect: () -> Unit,
+    state: UiState, vm: MainViewModel, toasts: ToastHostState, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onConnect: () -> Unit,
 ) {
+    var navHeightPx by remember { mutableIntStateOf(0) }
     val base = Brake.colors
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var profilesPage by rememberSaveable { mutableStateOf(false) }
@@ -173,20 +182,19 @@ private fun ReadyScreen(
                     }
                 }
             }
-            var last by remember { mutableStateOf("") }
-            LaunchedEffect(state.message) { state.message?.let { last = it } }
-            AnimatedVisibility(
-                state.message != null,
-                enter = fadeIn(tween(BrakeMotion.CROSSFADE)) + expandVertically(tween(BrakeMotion.CROSSFADE, easing = BrakeMotion.EaseOut)),
-                exit = fadeOut(tween(120)) + shrinkVertically(tween(BrakeMotion.CROSSFADE, easing = BrakeMotion.EaseOut)),
-            ) {
-                MessageBanner(
-                    state.message ?: last, vm::dismissMessage,
-                    actionLabel = if (state.canRetry) "Try again" else null, onAction = vm::retry,
-                )
-            }
-            BottomNav(tab, { tab = it; profilesPage = false; alwaysPage = false; editingProfile = null }, flood, Modifier.navigationBarsPadding())
+            BottomNav(
+                tab, { tab = it; profilesPage = false; alwaysPage = false; editingProfile = null }, flood,
+                Modifier.navigationBarsPadding().onSizeChanged { navHeightPx = it.height },
+            )
         }
+    }
+
+    // Toasts float above the bottom nav, over the content, and under the sheets. The nav is measured, not assumed.
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        BrakeToastHost(
+            toasts, onAction = vm::onMessageAction, onGone = vm::onToastGone,
+            modifier = Modifier.navigationBarsPadding().padding(bottom = with(LocalDensity.current) { navHeightPx.toDp() } + 8.dp),
+        )
     }
 
     // Sheets keep the base theme: a solid panel over the scrim reads the same whether or not the phone is flooded.
@@ -207,13 +215,20 @@ private fun ReadyScreen(
         when (item) {
             is SheetItem.Codes -> EmergencyCodesSheetContent(item.codes, vm::dismissCodes)
             is SheetItem.Waiting -> PairCardSheetContent(item.pending) { vm.setPending(Pending.NONE) }
-            SheetItem.CodeEntry -> CodeEntrySheetContent { code ->
-                vm.unlockWithCode(code)
-                codeEntry = false
+            SheetItem.CodeEntry -> {
+                LaunchedEffect(Unit) { vm.clearCodeError() }
+                CodeEntrySheetContent(state.codeError, onEdit = vm::clearCodeError) { code ->
+                    // A wrong code keeps the sheet open with the error under the field.
+                    vm.unlockWithCode(code) { accepted -> if (accepted) codeEntry = false }
+                }
             }
             is SheetItem.ProfileName -> {
                 val current = state.snapshot.profile(item.profileId)?.name ?: ""
-                ProfileNameSheetContent(current) { name ->
+                val ignoring = item.profileId.takeIf { it.isNotEmpty() }
+                ProfileNameSheetContent(
+                    current,
+                    problem = { ProfileRules.nameProblem(state.snapshot, it, ignoring)?.let(Messages::reasonText) },
+                ) { name ->
                     if (item.profileId.isEmpty()) vm.createProfile(name) else vm.renameProfile(item.profileId, name)
                     nameFor = null
                 }

@@ -67,6 +67,7 @@ import com.alvarotc.brake.ui.components.BrakeChip
 import com.alvarotc.brake.ui.components.AppTile
 import com.alvarotc.brake.ui.components.CodeField
 import com.alvarotc.brake.ui.components.CountTile
+import com.alvarotc.brake.core.ErrorScope
 import com.alvarotc.brake.ui.components.ErrorBlock
 import com.alvarotc.brake.ui.components.Glyph
 import com.alvarotc.brake.ui.components.GlyphIcon
@@ -187,6 +188,14 @@ fun HomeScreen(state: UiState, vm: MainViewModel, modifier: Modifier = Modifier,
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                    state.blockingError?.takeIf { it.scope == ErrorScope.HOME }?.let { error ->
+                        ErrorBlock(error.title) {
+                            Text(error.body, color = colors.text, style = BrakeType.bodySmall)
+                            if (error.retry) {
+                                BrakeButton("Try again", vm::retry, kind = ButtonKind.Secondary, modifier = Modifier.padding(top = 8.dp))
+                            }
+                        }
+                    }
                     if (snap.failedPackages.isNotEmpty()) {
                         ErrorBlock("Could not (un)suspend these packages:") {
                             snap.failedPackages.forEach { Text(it, color = colors.text, style = BrakeType.code) }
@@ -456,9 +465,10 @@ private fun LockedCardLow(state: UiState, vm: MainViewModel, nowMs: Long) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Emergency code", color = c.text, style = BrakeType.chip)
-            CodeField(code, { code = it }, "XXXX-XXXX-XXXX")
+            CodeField(code, { code = it; vm.clearCodeError() }, "XXXX-XXXX-XXXX")
+            FieldError(state.codeError)
             BrakeButton(
-                "Unlock with code", { vm.unlockWithCode(code); code = "" },
+                "Unlock with code", { vm.unlockWithCode(code) { accepted -> if (accepted) code = "" } },
                 kind = ButtonKind.OnFloodDeep, enabled = code.isNotBlank(), block = true,
             )
         }
@@ -466,7 +476,7 @@ private fun LockedCardLow(state: UiState, vm: MainViewModel, nowMs: Long) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         BrakeButton(
             if (expanded) "Hide emergency code" else "Use an emergency code",
-            { expanded = !expanded }, kind = ButtonKind.QuietOnFlood,
+            { expanded = !expanded; vm.clearCodeError() }, kind = ButtonKind.QuietOnFlood,
         )
     }
 }

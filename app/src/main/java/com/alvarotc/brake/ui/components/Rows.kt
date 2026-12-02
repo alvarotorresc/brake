@@ -137,26 +137,6 @@ fun BrakeCheck(checked: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Solid message bar. Not the flood colour, so contrast holds on every screen. */
-@Composable
-fun MessageBanner(
-    message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier,
-    actionLabel: String? = null, onAction: (() -> Unit)? = null,
-) {
-    val c = Brake.colors
-    Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)
-            .clip(RowShape).background(if (c.dark) c.surfaceHigh else c.surface)
-            .then(Modifier.border(if (c.dark) BorderStroke(0.dp, Color.Transparent) else BorderStroke(1.dp, c.line), RowShape))
-            .padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(message, Modifier.weight(1f).padding(vertical = 8.dp), color = c.text, style = BrakeType.bodySmall)
-        if (actionLabel != null && onAction != null) BrakeButton(actionLabel, onAction, kind = ButtonKind.Quiet, modifier = Modifier)
-        BrakeButton("OK", onDismiss, kind = ButtonKind.Quiet, modifier = Modifier)
-    }
-}
-
 /** Error block: surface with a danger outline, icon, bold title. */
 @Composable
 fun ErrorBlock(title: String, modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
