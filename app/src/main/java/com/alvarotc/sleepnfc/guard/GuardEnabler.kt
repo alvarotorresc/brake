@@ -21,6 +21,19 @@ object GuardEnabler {
         false
     }
 
+    /** Turns the service on whether or not there is anything to block yet. False when the permission is missing. */
+    fun turnOn(context: Context): Boolean = try {
+        enable(context.applicationContext)
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not turn on the guard service", e)
+        false
+    }
+
+    fun isEnabled(context: Context): Boolean = AccessibilityList.contains(
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+        ComponentName(context, GuardService::class.java).flattenToString(),
+    )
+
     private fun enable(context: Context): Boolean {
         val resolver = context.contentResolver
         val component = ComponentName(context, GuardService::class.java).flattenToString()

@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,7 @@ import com.alvarotc.sleepnfc.ui.components.StatusPill
 import com.alvarotc.sleepnfc.ui.theme.Sleep
 import com.alvarotc.sleepnfc.ui.theme.SleepType
 import com.alvarotc.sleepnfc.ui.theme.ThemeMode
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -41,6 +43,7 @@ fun SettingsScreen(
     onOpenCodeEntry: () -> Unit,
     onOpenConnect: () -> Unit,
     onOpenStrict: () -> Unit = {},
+    onOpenAlways: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = Sleep.colors
@@ -58,6 +61,28 @@ fun SettingsScreen(
 
             Section("Blocking") {
                 SettingRow("Profiles", onClick = onOpenProfiles, value = "$n ${if (n == 1) "profile" else "profiles"}", chevron = true)
+                SettingRow(
+                    "Always blocked", onClick = onOpenAlways, divider = true, chevron = true,
+                    value = (snap.alwaysSections.size + snap.alwaysDomains.size).let { if (it == 0) "Off" else "$it" },
+                )
+            }
+
+            Section("Sections and websites") {
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                SettingRow("Accessibility service", trailing = {
+                    StatusPill(if (state.guardOn) PillKind.Ok else PillKind.Off, if (state.guardOn) "On" else "Off")
+                })
+                if (!state.guardOn) {
+                    SettingRow(
+                        "Turn on", divider = true, chevron = true,
+                        onClick = {
+                            scope.launch {
+                                if (!vm.turnOnGuard()) context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            }
+                        },
+                    )
+                }
             }
 
             Section("Card") {

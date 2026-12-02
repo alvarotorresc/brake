@@ -30,6 +30,9 @@ object GuardRules {
 
 /** The colon-separated value of Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES. */
 object AccessibilityList {
+    fun contains(current: String?, component: String): Boolean =
+        current.orEmpty().split(':').any { it.equals(component, ignoreCase = true) }
+
     /** [current] with [component] appended once; other entries kept as they are. Null when it is already there. */
     fun withService(current: String?, component: String): String? {
         val entries = current.orEmpty().split(':').filter { it.isNotBlank() }
