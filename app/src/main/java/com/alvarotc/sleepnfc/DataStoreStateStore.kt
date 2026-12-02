@@ -13,10 +13,13 @@ import com.alvarotc.sleepnfc.core.HashedSecret
 import com.alvarotc.sleepnfc.core.LockOrigin
 import com.alvarotc.sleepnfc.core.LockState
 import com.alvarotc.sleepnfc.core.ProfileCodec
+import com.alvarotc.sleepnfc.core.Section
 import com.alvarotc.sleepnfc.core.SessionCodec
 import com.alvarotc.sleepnfc.core.Snapshot
 import com.alvarotc.sleepnfc.core.StateStore
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 internal val Context.sleepDataStore: DataStore<Preferences> by preferencesDataStore(name = "sleepnfc")
 
@@ -24,8 +27,12 @@ class DataStoreStateStore(context: Context) : StateStore {
     private val appContext = context.applicationContext
     private val ds = appContext.sleepDataStore
 
-    override suspend fun load(): Snapshot {
-        val p = ds.data.first()
+    override suspend fun load(): Snapshot = toSnapshot(ds.data.first())
+
+    /** Every stored change as a snapshot, starting with the current one. */
+    fun changes(): Flow<Snapshot> = ds.data.map(::toSnapshot)
+
+    private fun toSnapshot(p: Preferences): Snapshot {
         val profiles = ProfileCodec.migrate(p[BLOCKED] ?: emptySet(), p[PROFILES])
         return Snapshot(
             state = p[STATE]?.let { runCatching { LockState.valueOf(it) }.getOrNull() } ?: LockState.UNLOCKED,
@@ -44,6 +51,10 @@ class DataStoreStateStore(context: Context) : StateStore {
             repairAllowed = p[REPAIR] ?: false,
             failedPackages = (p[FAILED] ?: emptySet()).sorted(),
             sessions = SessionCodec.decode(p[SESSIONS]),
+            pauseUntilMillis = p[PAUSE_UNTIL],
+            lastPauseDay = p[LAST_PAUSE_DAY],
+            alwaysSections = decodeSections(p[ALWAYS_SECTIONS]),
+            alwaysDomains = p[ALWAYS_DOMAINS] ?: emptySet(),
         )
     }
 
@@ -67,12 +78,18 @@ class DataStoreStateStore(context: Context) : StateStore {
             p[REPAIR] = snapshot.repairAllowed
             p[FAILED] = snapshot.failedPackages.toSet()
             p[SESSIONS] = SessionCodec.encode(snapshot.sessions)
+            snapshot.pauseUntilMillis?.let { p[PAUSE_UNTIL] = it } ?: p.remove(PAUSE_UNTIL)
+            snapshot.lastPauseDay?.let { p[LAST_PAUSE_DAY] = it } ?: p.remove(LAST_PAUSE_DAY)
+            p[ALWAYS_SECTIONS] = snapshot.alwaysSections.map { it.name }.toSet()
+            p[ALWAYS_DOMAINS] = snapshot.alwaysDomains
         }
         // The one place every state change passes through: keep the tile and widget in step.
         runCatching { QuickSurfaces.refresh(appContext, snapshot) }
     }
 
     private companion object {
+        fun decodeSections(names: Set<String>?): Set<Section> = Section.entries.filter { it.name in names.orEmpty() }.toSet()
+
         val STATE = stringPreferencesKey("state")
         /** Pre-profiles list, read once to migrate into the "Default" profile. */
         val BLOCKED = stringSetPreferencesKey("blocked")
@@ -91,5 +108,9 @@ class DataStoreStateStore(context: Context) : StateStore {
         val REPAIR = booleanPreferencesKey("repair_allowed")
         val SESSIONS = stringPreferencesKey("sessions")
         val FAILED = stringSetPreferencesKey("failed_packages")
+        val PAUSE_UNTIL = longPreferencesKey("pause_until")
+        val LAST_PAUSE_DAY = stringPreferencesKey("last_pause_day")
+        val ALWAYS_SECTIONS = stringSetPreferencesKey("always_sections")
+        val ALWAYS_DOMAINS = stringSetPreferencesKey("always_domains")
     }
 }
