@@ -9,6 +9,7 @@ import android.os.PowerManager
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.util.Log
 import android.os.VibratorManager
 import com.alvarotc.brake.core.DndLevel
 import com.alvarotc.brake.core.FeedbackCue
@@ -20,6 +21,7 @@ import com.alvarotc.brake.core.FeedbackSound
 import com.alvarotc.brake.core.HapticFallback
 import com.alvarotc.brake.core.HapticPattern
 import com.alvarotc.brake.core.HapticPrimitive
+import com.alvarotc.brake.core.deliverSafely
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -110,8 +112,7 @@ class Feedback(
     }
 
     private fun deliver(cue: FeedbackCue) {
-        cue.sound?.let(::playSound)
-        cue.haptic?.let(::vibrate)
+        deliverSafely(cue, ::playSound, ::vibrate) { Log.w("Brake", "feedback failed: ${it::class.java.name}") }
     }
 
     private fun playSound(sound: FeedbackSound) {

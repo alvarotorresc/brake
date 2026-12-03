@@ -181,3 +181,24 @@ class FeedbackEventsTest {
         assertFalse(FeedbackEvents.pauseEnded(Snapshot(state = LockState.LOCKED_APP), Snapshot(state = LockState.LOCKED_APP)))
     }
 }
+
+class SafeDeliveryTest {
+    private val cue = FeedbackCue(
+        FeedbackSound.PAIR,
+        HapticPattern(listOf(HapticStep(HapticPrimitive.CLICK, 0.5f)), HapticFallback.CLICK),
+    )
+
+    @Test fun aThrowingVibratorDoesNotStopTheCallerAndSoundStillPlays() {
+        var sounds = 0
+        val errors = mutableListOf<Throwable>()
+        deliverSafely(cue, { sounds++ }, { throw SecurityException("no VIBRATE") }, errors::add)
+        org.junit.Assert.assertEquals(1, sounds)
+        org.junit.Assert.assertEquals(1, errors.size)
+    }
+
+    @Test fun aThrowingSoundDoesNotStopTheHaptic() {
+        var haptics = 0
+        deliverSafely(cue, { throw IllegalStateException("audio") }, { haptics++ }, {})
+        org.junit.Assert.assertEquals(1, haptics)
+    }
+}

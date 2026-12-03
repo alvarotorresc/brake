@@ -205,13 +205,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             // Timed locks that came due while the app was closed end now, and the alarm is armed again.
-            if (mode.ready) app.lockAlarms.tickAndRearm()
-            GuardEnabler.ensure(app)
-            _ui.update { it.copy(guardOn = GuardEnabler.isEnabled(app)) }
+            // Side effects never abort the refresh: the list and snapshot below must always be published.
+            if (mode.ready) runCatching { app.lockAlarms.tickAndRearm() }
+            runCatching { GuardEnabler.ensure(app) }
+            _ui.update { it.copy(guardOn = runCatching { GuardEnabler.isEnabled(app) }.getOrDefault(false)) }
             val apps = AppRepository.blockableApps(app)
             val snap = controller.snapshot()
             // Catches up with changes made while the app was away (access granted, notification allowed).
-            app.effects.sync(snap)
+            runCatching { app.effects.sync(snap) }
             _ui.update { it.copy(snapshot = snap, apps = apps, appsLoaded = true) }
             policyError?.let(::emit)
         }
@@ -627,7 +628,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // State first, then the extras: a failure in feedback must never leave the sheet waiting without codes.
             _ui.update { it.pairingSucceeded(controller.snapshot()) }
             Log.d(TAG, "pairing succeeded, codes pending confirmation=${_ui.value.newCodes?.size ?: 0}")
-            runCatching { feedback.play(FeedbackEvent.KEY_PAIRED) }
+            feedback.play(FeedbackEvent.KEY_PAIRED)
             viewModelScope.launch {
                 delay(PAIR_SUCCESS_HOLD_MILLIS)
                 finishPairing()
