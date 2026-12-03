@@ -47,6 +47,7 @@ class DataStoreStateStore(context: Context) : StateStore {
             suspended = p[SUSPENDED] ?: emptySet(),
             card = p[CARD]?.let(HashedSecret::decode),
             codes = (p[CODES] ?: emptySet()).mapNotNull(HashedSecret::decode),
+            unconfirmedCodes = p[UNCONFIRMED_CODES]?.split(',')?.filter { it.isNotEmpty() } ?: emptyList(),
             hardening = p[HARDENING] ?: false,
             repairAllowed = p[REPAIR] ?: false,
             failedPackages = (p[FAILED] ?: emptySet()).sorted(),
@@ -74,6 +75,8 @@ class DataStoreStateStore(context: Context) : StateStore {
             val card = snapshot.card
             if (card != null) p[CARD] = card.encode() else p.remove(CARD)
             p[CODES] = snapshot.codes.map { it.encode() }.toSet()
+            if (snapshot.unconfirmedCodes.isEmpty()) p.remove(UNCONFIRMED_CODES)
+            else p[UNCONFIRMED_CODES] = snapshot.unconfirmedCodes.joinToString(",")
             p[HARDENING] = snapshot.hardening
             p[REPAIR] = snapshot.repairAllowed
             p[FAILED] = snapshot.failedPackages.toSet()
@@ -104,6 +107,8 @@ class DataStoreStateStore(context: Context) : StateStore {
         val SUSPENDED = stringSetPreferencesKey("suspended")
         val CARD = stringPreferencesKey("card_hash")
         val CODES = stringSetPreferencesKey("code_hashes")
+        /** Codes look like "ABCD-EFGH-JKMN" (no commas), so a comma list is safe. */
+        val UNCONFIRMED_CODES = stringPreferencesKey("unconfirmed_codes")
         val HARDENING = booleanPreferencesKey("hardening")
         val REPAIR = booleanPreferencesKey("repair_allowed")
         val SESSIONS = stringPreferencesKey("sessions")

@@ -50,6 +50,68 @@ class LockControllerTest {
         assertTrue(r.value.all { Regex("[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}").matches(it) })
     }
 
+    // --- canPair: the tag must never be written when pairing is not allowed ---
+
+    @Test fun canPairIsAllowedWithoutCard() {
+        assertTrue(run { c.canPair() } is Outcome.Success)
+    }
+
+    @Test fun canPairIsDeniedOnceACardIsPaired() {
+        ready()
+        assertEquals(Reason.PAIRING_NOT_ALLOWED, denied(run { c.canPair() }))
+    }
+
+    @Test fun canPairIsAllowedAfterRepairAuthorization() {
+        ready()
+        run { c.authorizeRepair(CARD) }
+        assertTrue(run { c.canPair() } is Outcome.Success)
+    }
+
+    @Test fun canPairIsDeniedWhileLocked() {
+        ready()
+        run { c.tapCard(CARD) }
+        assertEquals(Reason.LOCKED, denied(run { c.canPair() }))
+    }
+
+    @Test fun canPairChangesNothing() {
+        ready()
+        val before = store.snapshot
+        run { c.canPair() }
+        assertEquals(before, store.snapshot)
+    }
+
+    // --- unconfirmed codes: kept until the user says they saved them ---
+
+    @Test fun firstPairingKeepsPlaintextCodesUntilConfirmed() {
+        val r = run { c.pairCard(CARD) } as Outcome.Success
+        assertEquals(r.value, store.snapshot.unconfirmedCodes)
+        run { c.confirmCodes() }
+        assertTrue(store.snapshot.unconfirmedCodes.isEmpty())
+        assertEquals(3, store.snapshot.codes.size)
+    }
+
+    @Test fun replacementPairingKeepsNoCodes() {
+        ready()
+        run { c.confirmCodes() }
+        run { c.authorizeRepair(CARD) }
+        run { c.pairCard(OTHER_CARD) }
+        assertTrue(store.snapshot.unconfirmedCodes.isEmpty())
+    }
+
+    @Test fun regeneratedCodesStayUntilConfirmed() {
+        ready()
+        run { c.confirmCodes() }
+        val r = run { c.regenerateCodes(CARD) } as Outcome.Success
+        assertEquals(r.value, store.snapshot.unconfirmedCodes)
+    }
+
+    @Test fun deniedPairingLeavesUnconfirmedCodesAlone() {
+        ready()
+        val kept = store.snapshot.unconfirmedCodes
+        run { c.pairCard(OTHER_CARD) }
+        assertEquals(kept, store.snapshot.unconfirmedCodes)
+    }
+
     @Test fun pairingRejectsShortSecret() {
         assertEquals(Reason.INVALID_SECRET, denied(run { c.pairCard(ByteArray(4)) }))
     }

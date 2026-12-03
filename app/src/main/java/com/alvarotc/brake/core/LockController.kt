@@ -20,6 +20,20 @@ class LockController(
 
     suspend fun snapshot(): Snapshot = mutex.withLock { store.load() }
 
+    /** Whether a card could be paired now: same rules as [pairCard], checked before a tag is written. */
+    suspend fun canPair(): Outcome<Unit> = mutex.withLock {
+        val s = store.load()
+        if (s.state.isLocked) return Outcome.Denied(Reason.LOCKED)
+        if (s.card != null && !s.repairAllowed) return Outcome.Denied(Reason.PAIRING_NOT_ALLOWED)
+        Outcome.Success(Unit)
+    }
+
+    /** The user saved the codes shown after pairing or regenerating: the plaintext is dropped. */
+    suspend fun confirmCodes() = mutex.withLock {
+        val s = store.load()
+        if (s.unconfirmedCodes.isNotEmpty()) store.save(s.copy(unconfirmedCodes = emptyList()))
+    }
+
     /** Pairs a card with [secret]. Allowed only with no card yet, or after a recovery/authorization. */
     suspend fun pairCard(secret: ByteArray): Outcome<List<String>> = mutex.withLock {
         val s = store.load()
@@ -32,6 +46,7 @@ class LockController(
             s.copy(
                 card = SecretHasher.hash(secret),
                 codes = if (firstCard) newCodes.map { SecretHasher.hash(EmergencyCodes.normalize(it)) } else s.codes,
+                unconfirmedCodes = if (firstCard) newCodes else s.unconfirmedCodes,
                 repairAllowed = false,
             ),
         )
@@ -231,7 +246,9 @@ class LockController(
         val s = store.load()
         if (!cardMatches(s, cardSecret)) return Outcome.Denied(cardFailure(s))
         val codes = List(EmergencyCodes.COUNT) { EmergencyCodes.generate() }
-        store.save(s.copy(codes = codes.map { SecretHasher.hash(EmergencyCodes.normalize(it)) }))
+        store.save(
+            s.copy(codes = codes.map { SecretHasher.hash(EmergencyCodes.normalize(it)) }, unconfirmedCodes = codes),
+        )
         Outcome.Success(codes)
     }
 
