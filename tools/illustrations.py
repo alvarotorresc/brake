@@ -3,7 +3,7 @@
 
 Run from the repo root with isolated mode, so nothing in the working directory shadows Pillow:
 
-    python3 -I tools/illustrations.py [SOURCE_DIR]
+    python3 -I tools/illustrations.py SOURCE_DIR
 
 Each source becomes app/src/main/res/drawable-nodpi/<drawable>.webp, scaled down so the longest side is
 at most 1080 px (aspect kept, never upscaled), lossy WebP q=82, EXIF stripped. Stale ill_*.webp files that no
@@ -17,7 +17,6 @@ from PIL import Image, ImageOps
 
 MAX_SIDE = 1080
 QUALITY = 82
-DEFAULT_SOURCE = Path.home() / "illustrations"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "app/src/main/res/drawable-nodpi"
 
@@ -50,7 +49,10 @@ def convert(source: Path, target: Path) -> int:
 
 
 def main(argv: list[str]) -> int:
-    source_dir = Path(argv[1]) if len(argv) > 1 else DEFAULT_SOURCE
+    if len(argv) != 2:
+        print("usage: python3 -I tools/illustrations.py SOURCE_DIR", file=sys.stderr)
+        return 2
+    source_dir = Path(argv[1])
     missing = [name for name in TABLE if not (source_dir / f"{name}.jpg").is_file()]
     if missing:
         print(f"Missing sources in {source_dir}: {', '.join(missing)}", file=sys.stderr)
