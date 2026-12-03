@@ -36,6 +36,8 @@ data class Snapshot(
     val suspended: Set<String> = emptySet(),
     val card: HashedSecret? = null,
     val codes: List<HashedSecret> = emptyList(),
+    /** Plaintext of freshly issued emergency codes, kept (app-private) until the user confirms they saved them. */
+    val unconfirmedCodes: List<String> = emptyList(),
     val hardening: Boolean = false,
     /** Set by an emergency code or a card tap; lets exactly one new card be paired. Cleared on lock. */
     val repairAllowed: Boolean = false,

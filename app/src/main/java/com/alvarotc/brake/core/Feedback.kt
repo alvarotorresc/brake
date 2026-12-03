@@ -25,6 +25,20 @@ data class FeedbackCue(val sound: FeedbackSound? = null, val haptic: HapticPatte
     val isSilent: Boolean get() = sound == null && haptic == null
 }
 
+/**
+ * Plays a cue through two backends without ever throwing: sound and haptic fail independently
+ * (missing permission, no vibrator, audio error) and only reach [onError]. Feedback must never break app logic.
+ */
+fun deliverSafely(
+    cue: FeedbackCue,
+    playSound: (FeedbackSound) -> Unit,
+    vibrate: (HapticPattern) -> Unit,
+    onError: (Throwable) -> Unit,
+) {
+    cue.sound?.let { runCatching { playSound(it) }.onFailure(onError) }
+    cue.haptic?.let { runCatching { vibrate(it) }.onFailure(onError) }
+}
+
 /** What each event sounds and feels like. */
 object FeedbackMap {
     private fun p(fallback: HapticFallback, vararg steps: HapticStep) = HapticPattern(steps.toList(), fallback)

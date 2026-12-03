@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.NFC" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Exact alarms for timed locks and schedules. Granted at install for apps targeting 33+, no user step. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
