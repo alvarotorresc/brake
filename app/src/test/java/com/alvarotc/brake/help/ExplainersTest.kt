@@ -13,15 +13,15 @@ class ExplainersTest {
         for ((concept, e) in all) {
             assertTrue("$concept title", stringEn(e.title).isNotBlank())
             assertTrue("$concept body", stringEn(e.body).length > 40)
-            assertTrue("$concept diagram", e.diagram.elements.isNotEmpty())
-            assertTrue("$concept has a label", e.diagram.elements.any { it is Label })
+            assertTrue("$concept diagram", e.diagram.groups.isNotEmpty())
+            assertTrue("$concept has a label", e.diagram.labels.isNotEmpty())
         }
         assertEquals(14, Concept.entries.size)
     }
 
     @Test fun finalVocabularyAndNoPlaceholderOrDashes() {
         for ((concept, e) in all) {
-            val text = listOfNotNull(e.title, e.body, e.helper).map { stringEn(it) } + e.diagram.elements.filterIsInstance<Label>().map { stringEn(it.text) }
+            val text = listOfNotNull(e.title, e.body, e.helper).map { stringEn(it) } + e.diagram.labels.map { stringEn(it) }
             text.forEach {
                 assertFalse("$concept says card: $it", Regex("\\bcards?\\b", RegexOption.IGNORE_CASE).containsMatchIn(it))
                 assertFalse("$concept placeholder: $it", it.contains("AppName") || it.contains("Trabajo"))
@@ -30,40 +30,46 @@ class ExplainersTest {
         }
     }
 
-    @Test fun everyElementSitsInsideTheCanvas() {
-        val w = DiagramCanvas.WIDTH
-        val h = DiagramCanvas.HEIGHT
+    /** Captions wrap to two lines inside their column (about 90 dp for one tile, 190 dp for two, 13 sp text), so cap their length. */
+    @Test fun diagramCaptionsFitTheirColumn() {
         for ((concept, e) in all) {
-            e.diagram.elements.forEach { el ->
-                when (el) {
-                    is Tile -> {
-                        assertTrue("$concept tile $el", el.x >= 0 && el.y >= 0)
-                        // The badge pokes out 11 dp past the tile's right edge minus its own radius.
-                        assertTrue("$concept tile $el", el.x + DiagramCanvas.TILE + 4 <= w && el.y + DiagramCanvas.TILE <= h)
-                    }
-                    is Arrow -> assertTrue("$concept $el", el.x >= 0 && el.y >= 0 && el.x + 20 <= w && el.y + 20 <= h)
-                    is Plus -> assertTrue("$concept $el", el.x >= 0 && el.y >= 0 && el.x + 20 <= w && el.y + 20 <= h)
-                    is Label -> assertTrue("$concept $el", el.x in 0..w && el.y in 0..h)
+            val footer = e.diagram.footer
+            if (footer != null) assertTrue("$concept footer too long", stringEn(footer).length <= 48)
+            e.diagram.groups.forEach { g ->
+                val limit = if (g.tileCount > 1) 40 else 26
+                listOfNotNull(g.label, g.sub).forEach {
+                    assertTrue("$concept caption too long (limit $limit): ${stringEn(it)}", stringEn(it).length <= limit)
                 }
+                assertTrue("$concept group without tile", g.tileCount > 0)
             }
         }
     }
 
-    @Test fun tilesDoNotOverlapEachOther() {
+    @Test fun diagramLabelsAreNeverBlankOrDuplicated() {
         for ((concept, e) in all) {
-            val tiles = e.diagram.elements.filterIsInstance<Tile>()
-            for (a in tiles) for (b in tiles) {
-                if (a === b) continue
-                val apart = a.x + DiagramCanvas.TILE <= b.x || b.x + DiagramCanvas.TILE <= a.x ||
-                    a.y + DiagramCanvas.TILE <= b.y || b.y + DiagramCanvas.TILE <= a.y
-                assertTrue("$concept overlap $a $b", apart)
-            }
+            val texts = e.diagram.labels.map { stringEn(it) }
+            assertTrue("$concept blank label", texts.all { it.isNotBlank() && it == it.trim() && !it.contains("  ") && !it.contains("\n") })
+            assertEquals("$concept duplicated labels", texts.size, texts.toSet().size)
+        }
+    }
+
+    @Test fun diagramFitsOnTheSmallestCommonScreen() {
+        // 360 dp screen (the common minimum) minus 20 dp margins and the 12 dp padding inside the panel; tiles and connectors must fit.
+        val avail = 360 - 40 - 24
+        for ((concept, e) in all) {
+            val width = e.diagram.items.sumOf {
+                when (it) {
+                    is Group -> it.parts.sumOf { p -> if (p is Tile) DiagramCanvas.TILE else DiagramCanvas.CONNECTOR }
+                    else -> DiagramCanvas.CONNECTOR
+                }
+            } + 4 * (e.diagram.items.size - 1)
+            assertTrue("$concept needs $width dp, has $avail", width <= avail)
         }
     }
 
     @Test fun marigoldIsOnlyForTheKey() {
         for ((concept, e) in all) {
-            e.diagram.elements.filterIsInstance<Tile>().filter { it.style == TileStyle.KEY }.forEach {
+            e.diagram.groups.flatMap { it.parts }.filterIsInstance<Tile>().filter { it.style == TileStyle.KEY }.forEach {
                 assertEquals("$concept marigold tile", Glyph.KEY, it.glyph)
             }
         }

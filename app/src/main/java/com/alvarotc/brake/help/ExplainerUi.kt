@@ -5,15 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,12 +22,12 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.alvarotc.brake.R
@@ -96,36 +95,69 @@ fun InfoButton(concept: Concept, modifier: Modifier = Modifier, height: Dp = 48.
 }
 
 /**
- * The diagram of a concept, drawn from Phosphor icons in 52 dp tiles. Design space is 320 by 128 dp; it shrinks
- * to fit narrower parents and is decoration only (the labels are spoken as one description).
+ * The diagram of a concept: a row of 52 dp Phosphor tiles, each group with its caption underneath. Groups share the
+ * row width, so a caption wraps (two lines, then an ellipsis) inside its own column instead of running into the
+ * next one, and the whole block grows with the font size. Decoration only: the labels are spoken as one description.
  */
 @Composable
 fun DiagramView(diagram: Diagram, modifier: Modifier = Modifier, radius: Dp = 20.dp) {
     val c = Brake.colors
     val spoken = diagram.labels.map { stringResource(it) }.joinToString(". ")
-    BoxWithConstraints(
-        modifier.fillMaxWidth().height(DiagramCanvas.HEIGHT.dp).clip(RoundedCornerShape(radius)).background(c.surfaceHigh)
-            .semantics { contentDescription = spoken },
-        contentAlignment = Alignment.Center,
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(radius)).background(c.surfaceHigh)
+            .padding(horizontal = Space.m, vertical = Space.l)
+            .clearAndSetSemantics { contentDescription = spoken },
     ) {
-        val scale = minOf(1f, maxWidth.value / DiagramCanvas.WIDTH)
-        Box(
-            Modifier.requiredSize(DiagramCanvas.WIDTH.dp, DiagramCanvas.HEIGHT.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-                .clearAndSetSemantics {},
-        ) {
-            diagram.elements.forEach { el ->
-                when (el) {
-                    is Tile -> DiagramTile(el)
-                    is Arrow -> PhIcon(R.drawable.ph_arrow_right, c.muted, 20.dp, Modifier.offset(el.x.dp, el.y.dp))
-                    is Plus -> PhIcon(R.drawable.ph_plus, c.muted, 20.dp, Modifier.offset(el.x.dp, el.y.dp))
-                    is Label -> Box(Modifier.offset((el.x - 130).dp, (el.y - 12).dp).requiredWidth(260.dp), contentAlignment = Alignment.TopCenter) {
-                        Text(
-                            stringResource(el.text), color = if (el.secondary) c.muted else c.text, style = BrakeType.label,
-                            textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
-                        )
-                    }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            diagram.items.forEach { item ->
+                when (item) {
+                    is Group -> DiagramGroup(item, Modifier.weight(item.tileCount.coerceAtLeast(1).toFloat()))
+                    is Arrow -> Connector { PhIcon(R.drawable.ph_arrow_right, c.muted, 20.dp) }
+                    is Plus -> Connector { PhIcon(R.drawable.ph_plus, c.muted, 20.dp) }
+                    is Word -> Connector { Text(stringResource(item.text), color = c.muted, style = BrakeType.label, maxLines = 1) }
+                    is Tile -> DiagramTile(item)
                 }
             }
+        }
+        diagram.footer?.let {
+            Text(
+                stringResource(it), Modifier.fillMaxWidth().padding(top = Space.m), color = c.muted, style = BrakeType.label,
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Space between groups, level with the tile centres. */
+@Composable
+private fun Connector(content: @Composable () -> Unit) {
+    Box(Modifier.defaultMinSize(minWidth = DiagramCanvas.CONNECTOR.dp).height(DiagramCanvas.TILE.dp), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+private fun DiagramGroup(group: Group, modifier: Modifier = Modifier) {
+    val c = Brake.colors
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.Top) {
+            group.parts.forEach { part ->
+                when (part) {
+                    is Tile -> DiagramTile(part)
+                    is Arrow -> Connector { PhIcon(R.drawable.ph_arrow_right, c.muted, 20.dp) }
+                    else -> Unit
+                }
+            }
+        }
+        group.label?.let {
+            Text(
+                stringResource(it), Modifier.fillMaxWidth().padding(top = Space.s), color = c.text, style = BrakeType.label,
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        group.sub?.let {
+            Text(
+                stringResource(it), Modifier.fillMaxWidth().padding(top = Space.xs), color = c.muted, style = BrakeType.label,
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -142,25 +174,25 @@ private fun DiagramTile(tile: Tile) {
         TileStyle.PLAIN -> Modifier.border(1.5.dp, c.line, shape)
         TileStyle.SOFT -> Modifier
     }
-    Box(Modifier.offset(tile.x.dp, tile.y.dp).size(side).background(fill, shape).then(edge), contentAlignment = Alignment.Center) {
-        PhIcon(tile.glyph.res(), ink, 30.dp)
-    }
-    // Badge centre sits 48 dp right and 4 dp below the tile's top-left corner.
-    val cx = tile.x + 48
-    val cy = tile.y + 4
-    when (tile.badge) {
-        Badge.NONE -> Unit
-        Badge.NO, Badge.YES -> {
-            Box(Modifier.offset((cx - 9).dp, (cy - 9).dp).size(18.dp).background(c.surface, CircleShape))
-            PhIcon(
-                if (tile.badge == Badge.NO) R.drawable.ph_x_circle_fill else R.drawable.ph_check_circle_fill,
-                if (tile.badge == Badge.NO) c.danger else c.accentText, 22.dp, Modifier.offset((cx - 11).dp, (cy - 11).dp),
-            )
+    Box(Modifier.size(side)) {
+        Box(Modifier.size(side).background(fill, shape).then(edge), contentAlignment = Alignment.Center) {
+            PhIcon(tile.glyph.res(), ink, 30.dp)
         }
-        Badge.KEY -> Box(
-            Modifier.offset((cx - 11).dp, (cy - 11).dp).size(22.dp).background(Marigold, CircleShape).border(2.dp, c.surfaceHigh, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { PhIcon(Ph.Key, OnMarigold, 16.dp) }
+        // Badge centre sits 48 dp right and 4 dp below the tile's top-left corner.
+        when (tile.badge) {
+            Badge.NONE -> Unit
+            Badge.NO, Badge.YES -> Box(Modifier.align(Alignment.TopStart).offset(37.dp, (-7).dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(18.dp).background(c.surface, CircleShape))
+                PhIcon(
+                    if (tile.badge == Badge.NO) R.drawable.ph_x_circle_fill else R.drawable.ph_check_circle_fill,
+                    if (tile.badge == Badge.NO) c.danger else c.accentText, 22.dp,
+                )
+            }
+            Badge.KEY -> Box(
+                Modifier.align(Alignment.TopStart).offset(37.dp, (-7).dp).size(22.dp).background(Marigold, CircleShape).border(2.dp, c.surfaceHigh, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { PhIcon(Ph.Key, OnMarigold, 16.dp) }
+        }
     }
 }
 
