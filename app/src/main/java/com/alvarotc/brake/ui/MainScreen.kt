@@ -176,7 +176,9 @@ private fun ReadyScreen(
     val flood = rememberFloodProgress(tone)
     SystemBars(lightIcons = base.dark || floodIconsLight(flood.value, rising = tone != FloodTone.None))
 
-    val sheet: SheetItem? = state.newCodes?.let { SheetItem.Codes(it) }
+    // The success moment of a pairing plays first; then the stored, unconfirmed codes take over (also after a restart).
+    val sheet: SheetItem? = (if (state.pairDone) SheetItem.Waiting(Pending.PAIR) else null)
+        ?: state.newCodes?.let { SheetItem.Codes(it) }
         ?: state.earlyUnlock?.let { SheetItem.EarlyUnlock(it.plannedMillis, it.remainingMillis) }
         ?: state.pending.takeIf { it != Pending.NONE }?.let { SheetItem.Waiting(it) }
         ?: nameFor?.let { SheetItem.ProfileName(it) }

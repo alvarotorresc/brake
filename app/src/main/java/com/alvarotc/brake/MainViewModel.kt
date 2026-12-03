@@ -3,6 +3,7 @@ package com.alvarotc.brake
 import android.app.Application
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.alvarotc.brake.core.AdbOutcome
@@ -80,7 +81,6 @@ data class UiState(
     val snapshot: Snapshot = Snapshot(),
     val apps: List<AppEntry> = emptyList(),
     val pending: Pending = Pending.NONE,
-    val newCodes: List<String>? = null,
     /** Profile picked on Home for the next app lock. Null or stale means the default one. */
     val selectedProfileId: String? = null,
     val busy: Busy = Busy.NONE,
@@ -99,10 +99,23 @@ data class UiState(
     /** A key was just paired: the pair sheet shows its success moment before the codes sheet takes over. */
     val pairDone: Boolean = false,
 ) {
+    /** Emergency codes the user has not confirmed saving yet: stored, so they survive a restart. */
+    val newCodes: List<String>?
+        get() = snapshot.unconfirmedCodes.takeIf { it.isNotEmpty() }
+
     /** Profile the app button would lock right now. */
     val selectedProfile: Profile
         get() = selectedProfileId?.let(snapshot::profile) ?: snapshot.defaultProfile
 }
+
+/** A key was paired: waiting ends at once (a second tap can no longer write), the success moment is a separate flag. */
+internal fun UiState.pairingSucceeded(snapshot: Snapshot): UiState =
+    copy(snapshot = snapshot, pending = Pending.NONE, pairDone = true)
+
+/** The success moment is over. The codes stay in the snapshot until confirmed. */
+internal fun UiState.pairingFinished(): UiState = copy(pairDone = false)
+
+private const val TAG = "Brake"
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as BrakeApp
@@ -137,6 +150,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        Log.d(TAG, "MainViewModel init id=${System.identityHashCode(this)}")
         viewModelScope.launch { app.tutorial.tutorialSeen.collect { seen -> _ui.update { it.copy(tutorialSeen = seen) } } }
         Shizuku.addBinderReceivedListenerSticky(shizukuListener)
         Shizuku.addBinderDeadListener(shizukuListener)
@@ -285,9 +299,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Leaving Settings: the note about the removed device owner has been seen. */
     fun clearProtectionNote() = _ui.update { it.copy(protectionNote = null) }
 
-    fun dismissCodes() = _ui.update { it.copy(newCodes = null) }
+    /** "I've saved them": the plaintext codes are dropped for good. */
+    fun dismissCodes() {
+        Log.d(TAG, "codes confirmed")
+        _ui.update { it.copy(snapshot = it.snapshot.copy(unconfirmedCodes = emptyList())) }
+        viewModelScope.launch(Dispatchers.IO) {
+            controller.confirmCodes()
+            reloadSnapshot()
+        }
+    }
 
-    fun setPending(p: Pending) = _ui.update { it.copy(pending = p, blockingError = null) }
+    fun setPending(p: Pending) {
+        Log.d(TAG, "setPending $p (was ${_ui.value.pending}, pairDone=${_ui.value.pairDone}) vm=${System.identityHashCode(this)}")
+        _ui.update { it.copy(pending = p, blockingError = null) }
+    }
 
     fun selectProfile(id: String) = _ui.update { it.copy(selectedProfileId = id) }
 
@@ -506,7 +531,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Called from the NFC callback / intent (any thread). */
     fun onTag(tag: Tag, prefetchedSecret: ByteArray? = null) {
         // One physical tap can reach us twice (launch intent + reader mode): only the first counts.
-        if (!tapGate.tryStart()) return
+        if (!tapGate.tryStart()) {
+            Log.d(TAG, "onTag ignored by tap gate")
+            return
+        }
+        Log.d(TAG, "onTag pending=${_ui.value.pending} pairDone=${_ui.value.pairDone} prefetched=${prefetchedSecret != null}")
         lastGuardRetry = null
         viewModelScope.launch(Dispatchers.IO) {
             try { guardedSuspend(onHome = true) {
@@ -527,6 +556,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun handleSecret(pending: Pending, secret: ByteArray) {
+        Log.d(TAG, "handleSecret pending=$pending")
         when (pending) {
             Pending.NONE -> {
                 _ui.update { it.copy(busy = busyFor(it.snapshot.state.isLocked)) }
@@ -539,7 +569,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val r = controller.regenerateCodes(secret)
                 rejectIfWrongKey(r)
                 report(r) { Done.CODES_REGENERATED }
-                if (r is Outcome.Success) _ui.update { it.copy(newCodes = r.value, pending = Pending.NONE) }
+                // The new codes are persisted by the controller; the snapshot reload below brings them up.
+                if (r is Outcome.Success) _ui.update { it.copy(pending = Pending.NONE) }
             }
             Pending.REMOVE_OWNER -> {
                 val r = controller.removeDeviceOwner(secret)
@@ -561,39 +592,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             Pending.PAIR -> Unit
         }
+        Log.d(TAG, "handleSecret done, pending now ${_ui.value.pending}")
         reloadSnapshot()
     }
 
-    /** Codes of a key that was just paired, held while the success moment plays. */
-    private var pairedCodes: List<String>? = null
-
-    /** The success moment is over: close the pair sheet and hand over to the emergency codes. */
+    /** The success moment is over: the codes sheet (driven by the stored codes) takes over. */
     private fun finishPairing() {
-        val codes = pairedCodes
-        pairedCodes = null
-        _ui.update { it.copy(pending = Pending.NONE, pairDone = false, newCodes = codes) }
+        Log.d(TAG, "finishPairing")
+        _ui.update { it.pairingFinished() }
     }
 
     private suspend fun pair(tag: Tag) {
+        Log.d(TAG, "pair start pairDone=${_ui.value.pairDone}")
         // A second tap during the success moment must not write a different secret to another tag.
         if (_ui.value.pairDone) return
+        // Never write a new secret to a tag unless pairing is allowed: a refused pairing would leave a dead key.
+        val allowed = controller.canPair()
+        Log.d(TAG, "canPair=${(allowed as? Outcome.Denied)?.reason ?: "OK"}")
+        if (allowed is Outcome.Denied) {
+            report(allowed) { Done.CARD_PAIRED }
+            _ui.update { it.copy(pending = Pending.NONE) }
+            return
+        }
         val secret = SecretHasher.randomBytes(NfcCodec.SECRET_SIZE)
         val written = withContext(Dispatchers.IO) { NfcCodec.write(tag, secret) }
+        Log.d(TAG, "write result=$written")
         if (written != NfcCodec.WriteResult.OK) {
             emit(Messages.cannotWrite(written))
             return
         }
         val r = controller.pairCard(secret)
-        if (r is Outcome.Success) feedback.play(FeedbackEvent.KEY_PAIRED)
-        report(r) { Done.CARD_PAIRED }
+        Log.d(TAG, "pairCard outcome=${r::class.simpleName} reason=${(r as? Outcome.Denied)?.reason}")
         if (r is Outcome.Success) {
-            pairedCodes = r.value.takeIf { codes -> codes.isNotEmpty() }
-            _ui.update { it.copy(pairDone = true) }
+            // State first, then the extras: a failure in feedback must never leave the sheet waiting without codes.
+            _ui.update { it.pairingSucceeded(controller.snapshot()) }
+            Log.d(TAG, "pairing succeeded, codes pending confirmation=${_ui.value.newCodes?.size ?: 0}")
+            runCatching { feedback.play(FeedbackEvent.KEY_PAIRED) }
             viewModelScope.launch {
                 delay(PAIR_SUCCESS_HOLD_MILLIS)
                 finishPairing()
             }
         }
+        report(r) { Done.CARD_PAIRED }
         reloadSnapshot()
     }
 
@@ -668,6 +708,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             emit(Messages.unavailable(e.text, canRetry = retry != null, onHome = onHome))
             refreshAdb()
         } catch (e: Exception) {
+            Log.e(TAG, "guardedSuspend failed: ${e::class.java.name}")
             retryAction = retry
             emit(Messages.failure(canRetry = retry != null))
         }
