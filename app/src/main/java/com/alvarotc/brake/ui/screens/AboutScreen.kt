@@ -79,7 +79,7 @@ fun AboutScreen(vm: MainViewModel, onBack: () -> Unit, onOpenLicenses: () -> Uni
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(Modifier.padding(vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.ic_mark_small), contentDescription = null, modifier = Modifier.size(48.dp))
+                Image(painterResource(R.drawable.ic_mark_closed), contentDescription = null, modifier = Modifier.size(48.dp))
                 Column {
                     Text(stringResource(R.string.app_name), color = c.text, style = BrakeType.title)
                     Text(stringResource(R.string.about_tagline), color = c.muted, style = BrakeType.bodySmall)
